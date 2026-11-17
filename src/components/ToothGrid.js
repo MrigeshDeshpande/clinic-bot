@@ -26,7 +26,7 @@ const DIAG_COLORS = {
 };
 
 const FALLBACK_COLOR = '#3b82f6';
-const QUICK_DIAG = ['Caries', 'Pocket', 'Mobility', 'Fractured Tooth / Cusp', 'Missing'];
+export const QUICK_DIAG = ['Caries', 'Pocket', 'Mobility', 'Fractured Tooth / Cusp', 'Missing'];
 
 const MOLAR_PATH = `M6 5c1.5-1.5 3-1.5 4.5 0 1-1 2-1 3 0 1.5-1.5 3-1.5 4.5 0 1.5 1.5 2 3 2 4.5v2.5c0 3-1.5 4.5-2.5 6l-1.5 4a1 1 0 0 1-1.9.2L12 16.5l-2.1 5.7a1 1 0 0 1-1.9-.2l-1.5-4C5.5 16.5 4 15 4 12V9.5C4 8 4.5 6.5 6 5Z`;
 const PREMOLAR_PATH = `M7.5 4c2-1 3.5-1 4.5 1 1-2 2.5-2 4.5-1 1.5.8 2 2 2 3.5v3.5c0 3.5-1 5-2 7l-1.5 3.5a1 1 0 0 1-1.8 0L12 18l-1.2 3.5a1 1 0 0 1-1.8 0L7.5 18C6.5 16 5.5 14.5 5.5 11V7.5c0-1.5.5-2.7 2-3.5Z`;

@@ -218,7 +218,7 @@ export default function ContextSidebar({
   patientVisits,
   form, setForm,
   submitting, visitMode,
-  visitSaved,
+  errors = {},
   selectedTreatments, treatmentFees, totalFees,
   consultationFee,
   medicines = [],
@@ -260,7 +260,7 @@ export default function ContextSidebar({
     ? TREATMENTS.filter(t => {
         const q = treatmentSearch.toLowerCase();
         return t.name.toLowerCase().includes(q) || t.id.includes(q) || t.aliases.some(a => a.toLowerCase().includes(q));
-      }).slice(0, 8)
+      })
     : [];
 
   function handleSelectAdd(id) {
@@ -396,6 +396,11 @@ export default function ContextSidebar({
             </div>
           )}
         </div>
+        {errors.treatment && (
+          <p role="alert" className="mt-2 text-xs font-medium text-red-600 dark:text-red-400">
+            {errors.treatment}
+          </p>
+        )}
       </div>
 
       {/* ── PAYMENT ── */}
@@ -512,28 +517,14 @@ export default function ContextSidebar({
       </div>
 
       {/* ── SAVE ── */}
-      <div className="p-4 space-y-2 border-t border-gray-100 dark:border-gray-800">
+      <div className="p-4 border-t border-gray-100 dark:border-gray-800">
         <button type="submit" disabled={submitting}
-          className={`w-full py-2.5 text-sm font-semibold rounded-xl transition-all active:scale-[0.99] ${
+          className={`w-full py-2.5 text-sm font-semibold rounded-xl transition-colors active:scale-[0.99] ${
             submitting
               ? 'bg-gray-400 text-white cursor-not-allowed'
-              : visitSaved
-                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700'
-                : 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50'
+              : 'bg-gray-900 text-white hover:bg-gray-800 dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100'
           }`}>
-          {submitting ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg className="animate-spin w-4 h-4" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" /></svg>
-              Saving...
-            </span>
-          ) : visitSaved ? (
-            <span className="flex items-center justify-center gap-2">
-              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg>
-              Visit Saved
-            </span>
-          ) : (
-            <span>{submitLabel}</span>
-          )}
+          {submitting ? 'Saving...' : submitLabel}
         </button>
       </div>
     </div>

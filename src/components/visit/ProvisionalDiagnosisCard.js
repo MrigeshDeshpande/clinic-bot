@@ -1,11 +1,11 @@
 import React from 'react';
 
-export default function ProvisionalDiagnosisCard({ diagnosisOptions = [], selectedDiagnoses = [], diagnosisNotes = '', onToggleDiagnosis, onNotesChange }) {
+export default function ProvisionalDiagnosisCard({ diagnosisOptions = [], selectedDiagnoses = [], diagnosisNotes = '', onToggleDiagnosis, onNotesChange, showNotes = true }) {
   if (diagnosisOptions.length === 0) return null;
 
   return (
     <div>
-      <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">Provisional Diagnosis</h3>
+      {showNotes && <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-2">Provisional Diagnosis</h3>}
       <div className="space-y-2">
         <div className="flex flex-wrap gap-1.5">
           {diagnosisOptions.map(item => {
@@ -23,9 +23,11 @@ export default function ProvisionalDiagnosisCard({ diagnosisOptions = [], select
             );
           })}
         </div>
-        <textarea value={diagnosisNotes} onChange={e => onNotesChange(e.target.value)}
-          rows={2} className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all resize-none placeholder-gray-400"
-          placeholder="Notes — e.g. Associated with 46 and 47 root apex..." />
+        {showNotes && (
+          <textarea value={diagnosisNotes} onChange={e => onNotesChange?.(e.target.value)}
+            rows={2} className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all resize-none placeholder-gray-400"
+            placeholder="Notes — e.g. Associated with 46 and 47 root apex..." />
+        )}
       </div>
     </div>
   );

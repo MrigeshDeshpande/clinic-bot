@@ -1,5 +1,5 @@
 'use client';
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useMemo } from 'react';
 import { X, Search, ChevronDown, ChevronRight, Star, Plus } from 'lucide-react';
 import { CATEGORIES, TREATMENTS, TREATMENT_CATEGORIES, getTreatmentById, getTreatmentName } from '@/lib/treatments';
 import { getToothAnatomicalName, getToothTypeLabel, getToothType, toothPath, surfaceLabel } from '@/lib/dental/fdi';
@@ -298,15 +298,7 @@ export default function PerToothDiagnosisPanel({
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [diagnosisInput, setDiagnosisInput] = useState('');
   const [showDiagnosisSuggestions, setShowDiagnosisSuggestions] = useState(false);
-  const [isMobile, setIsMobile] = useState(() => window.matchMedia('(max-width: 767px)').matches);
   const diagnosisInputRef = useRef(null);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(max-width: 767px)');
-    function handler(e) { setIsMobile(e.matches); }
-    mq.addEventListener('change', handler);
-    return () => mq.removeEventListener('change', handler);
-  }, []);
 
   function buildEntry(overrides = {}) {
     return {
@@ -544,25 +536,9 @@ export default function PerToothDiagnosisPanel({
     </>
   );
 
-  if (isMobile) {
-    return (
-      <>
-        {/* Backdrop for mobile drawer */}
-        <div onClick={onClose} className="fixed inset-0 bg-black/50 backdrop-blur-[2px] z-40 animate-in fade-in duration-200" />
-        <div className="fixed inset-x-0 bottom-0 z-50 flex flex-col max-h-[85vh] bg-white dark:bg-gray-900 rounded-t-2xl border-t border-gray-200 dark:border-gray-700 shadow-2xl animate-in slide-in-from-bottom duration-300">
-          <div className="flex justify-center pt-2 pb-1 shrink-0">
-            <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-600" />
-          </div>
-          <div className="overflow-y-auto flex-1 pb-6">
-            {panelContent}
-          </div>
-        </div>
-      </>
-    );
-  }
-
+  // Presentation is owned by the parent drawer — this panel always renders inline content only.
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border-2 border-blue-200 dark:border-blue-800 shadow-lg overflow-hidden">
+    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
       {panelContent}
     </div>
   );

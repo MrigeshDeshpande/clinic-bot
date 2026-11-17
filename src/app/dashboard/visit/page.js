@@ -19,6 +19,8 @@ import CameraViewfinder from '@/components/CameraViewfinder';
 import PerToothDiagnosisPanel from '@/components/PerToothDiagnosisPanel';
 import ToothGridLegend from '@/components/ToothGridLegend';
 import ToothChartCard from '@/components/visit/ToothChartCard';
+import VisitNotesCard from '@/components/visit/VisitNotesCard';
+import ProvisionalDiagnosisCard from '@/components/visit/ProvisionalDiagnosisCard';
 import AttachmentsPanel from '@/components/visit/AttachmentsPanel';
 import PrescriptionCard from '@/components/visit/PrescriptionCard';
 import AdviceCard from '@/components/visit/AdviceCard';
@@ -28,7 +30,28 @@ import ContextSidebar from '@/components/visit/ContextSidebar';
 import WalkInDrawer from '@/components/visit/WalkInDrawer';
 import EditPatientDrawer from '@/components/visit/EditPatientDrawer';
 
-const DRAFT_KEY = 'visit_draft';
+const DRAFT_KEY_PREFIX = 'visit_draft';
+
+function getDraftSessionId() {
+  try {
+    let id = sessionStorage.getItem('visit_draft_session');
+    if (!id) {
+      id = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : String(Date.now());
+      sessionStorage.setItem('visit_draft_session', id);
+    }
+    return id;
+  } catch {
+    return 'fallback';
+  }
+}
+
+function draftKeyFor(appointmentId, sessionId) {
+  // Walk-ins always stay session-scoped — using patientProfile.id here would flip
+  // the key mid-edit once the profile loads, orphaning the in-progress draft.
+  if (appointmentId) return `${DRAFT_KEY_PREFIX}:appt:${appointmentId}`;
+  return `${DRAFT_KEY_PREFIX}:new:${sessionId}`;
+}
+
 const TEMPLATES_KEY = 'visit_templates';
 const RX_TEMPLATES_KEY = 'rx_templates';
 
@@ -183,11 +206,7 @@ function VisitPageInner() {
   const prefillTreatment = searchParams.get('treatment') || '';
   const returnTo = searchParams.get('returnTo') || 'appointments';
 
-  const [visitMode, setVisitMode] = useState(() => {
-    const derived = deriveVisitMode(searchParams, null);
-    console.log('[DEBUG init] searchParams keys:', [...searchParams.keys()], 'mode param:', searchParams.get('mode'), 'derived:', derived);
-    return derived;
-  });
+  const [visitMode, setVisitMode] = useState(() => deriveVisitMode(searchParams, null));
 
   const isEdit = visitMode === VISIT_MODES.EDIT_COMPLETED_VISIT;
 
@@ -310,9 +329,29 @@ function VisitPageInner() {
   }, []);
   const handleToothClose = useCallback(() => setSelectedTooth(null), []);
 
+  const toggleDiagnosisOption = useCallback((item) => {
+    setForm(f => ({
+      ...f,
+      diagnosisSelected: f.diagnosisSelected.includes(item)
+        ? f.diagnosisSelected.filter(d => d !== item)
+        : [...f.diagnosisSelected, item],
+    }));
+  }, []);
+
   // Full context data
   const [appointmentMeta, setAppointmentMeta] = useState(null);
   const [patientProfile, setPatientProfile] = useState(null);
+
+  // Drafts are scoped per appointment/patient so walk-ins cannot overwrite each other.
+  const draftSessionId = useRef(getDraftSessionId()).current;
+  const draftKey = draftKeyFor(appointmentId, draftSessionId);
+
+  const hasDraftContent = useCallback(() => Boolean(
+    form.patientName || form.diagnosis || form.medicines.length > 0 || form.notes ||
+    Object.keys(treatmentFees).length > 0 || form.followUpDate || form.adviceSelected.length > 0 ||
+    form.diagnosisSelected.length > 0 || form.toothDiagnoses.length > 0 || form.chiefComplaint ||
+    form.generalExamination || form.extraOralExamination
+  ), [form, treatmentFees]);
 
   const [patientVisits, setPatientVisits] = useState([]);
   const [patientMessages, setPatientMessages] = useState([]);
@@ -496,7 +535,6 @@ function VisitPageInner() {
   // Cockpit state
   const [showWalkInDrawer, setShowWalkInDrawer] = useState(false);
   const [showEditDrawer, setShowEditDrawer] = useState(false);
-  const [visitSaved, setVisitSaved] = useState(false);
   const [formDirty, setFormDirty] = useState(false);
   const formDirtyTimerRef = useRef(null);
   const [examinationOpen, setExaminationOpen] = useState(null); // null=auto, true=open, false=collapsed
@@ -671,7 +709,6 @@ function VisitPageInner() {
           if (a.transaction_id) setTransactionId(a.transaction_id);
           if (a.paid_amount) setPaidAmount(a.paid_amount);
           // Correct mode when appointment status disagrees with URL-derived mode
-          console.log('[DEBUG stale-correction] explicitMode:', explicitMode.current, 'status:', a.status, 'modeCorrected:', modeCorrected.current, 'current visitMode:', visitMode);
           if (!explicitMode.current && a.status === 'completed' && !modeCorrected.current) {
             modeCorrected.current = true;
             setVisitMode(VISIT_MODES.EDIT_COMPLETED_VISIT);
@@ -748,10 +785,7 @@ function VisitPageInner() {
     // Don't save drafts while the success screen is showing (post-submit)
     if (result) return;
     // Don't save if form is empty — nothing to restore
-    const hasContent = form.patientName || form.diagnosis || form.medicines.length > 0 || form.notes ||
-      Object.keys(treatmentFees).length > 0 || form.followUpDate || form.adviceSelected.length > 0 ||
-      form.diagnosisSelected.length > 0;
-    if (!hasContent) return;
+    if (!hasDraftContent()) return;
     const timer = setTimeout(() => {
       const draft = {
         form: { ...form },
@@ -767,16 +801,14 @@ function VisitPageInner() {
         appointmentId,
       };
       try {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        localStorage.setItem(draftKey, JSON.stringify(draft));
       } catch {}
     }, 1000);
     return () => {
       clearTimeout(timer);
       // Flush the draft immediately on unmount (e.g. navigation away)
       if (!formReadyRef.current || submitting || result) return;
-      const hasContent2 = form.patientName || form.diagnosis || form.medicines.length > 0 || form.notes ||
-        Object.keys(treatmentFees).length > 0 || form.followUpDate;
-      if (!hasContent2) return;
+      if (!hasDraftContent()) return;
       try {
         const draft = {
           form: { ...form },
@@ -791,19 +823,19 @@ function VisitPageInner() {
           savedAt: Date.now(),
           appointmentId,
         };
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        localStorage.setItem(draftKey, JSON.stringify(draft));
       } catch {}
     };
-  }, [form, treatmentFees, consultationFee, medicalHistory, mediaFiles, submitting, result, appointmentId, paymentStatus, paymentMethod, transactionId, paidAmount]);
+  }, [form, treatmentFees, consultationFee, medicalHistory, mediaFiles, submitting, result, appointmentId, draftKey, hasDraftContent, paymentStatus, paymentMethod, transactionId, paidAmount]);
 
   // ── Save draft on tab close / refresh ──
   useEffect(() => {
-    function handleBeforeUnload() {
-      if (!formReadyRef.current) return;
-      const hasContent = form.patientName || form.diagnosis || form.medicines.length > 0 || form.notes ||
-        Object.keys(treatmentFees).length > 0 || form.followUpDate || form.adviceSelected.length > 0 ||
-        form.diagnosisSelected.length > 0;
-      if (!hasContent) return;
+    function handleBeforeUnload(e) {
+      if (!formReadyRef.current || submitting || result) return;
+      if (!hasDraftContent()) return;
+      // Ask the browser to confirm before losing in-progress clinical work.
+      e.preventDefault();
+      e.returnValue = '';
       try {
         const draft = {
           form: { ...form },
@@ -818,17 +850,17 @@ function VisitPageInner() {
           savedAt: Date.now(),
           appointmentId,
         };
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        localStorage.setItem(draftKey, JSON.stringify(draft));
       } catch {}
     }
     window.addEventListener('beforeunload', handleBeforeUnload);
     return () => window.removeEventListener('beforeunload', handleBeforeUnload);
-  }, [form, treatmentFees, consultationFee, medicalHistory, mediaFiles, appointmentId, paymentStatus, paymentMethod, transactionId, paidAmount]);
+  }, [form, treatmentFees, consultationFee, medicalHistory, mediaFiles, appointmentId, draftKey, hasDraftContent, submitting, result, paymentStatus, paymentMethod, transactionId, paidAmount]);
 
   // Restore draft on mount
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(DRAFT_KEY);
+      const saved = localStorage.getItem(draftKey);
       if (saved) {
         const draft = JSON.parse(saved);
         if (draft.appointmentId === appointmentId) {
@@ -837,11 +869,11 @@ function VisitPageInner() {
       }
     } catch {}
     formReadyRef.current = true;
-  }, [appointmentId]);
+  }, [appointmentId, draftKey]);
 
   async function restoreDraft() {
     try {
-      const saved = localStorage.getItem(DRAFT_KEY);
+      const saved = localStorage.getItem(draftKey);
       if (!saved) return;
       const draft = JSON.parse(saved);
       if (draft.appointmentId !== appointmentId) return;
@@ -912,7 +944,7 @@ function VisitPageInner() {
   }
 
   function dismissDraft() {
-    localStorage.removeItem(DRAFT_KEY);
+    localStorage.removeItem(draftKey);
     setDraftAvailable(false);
   }
 
@@ -1554,10 +1586,9 @@ function VisitPageInner() {
         await uploadMediaFiles(mediaFiles, appointmentIdForMedia);
       }
 
-      localStorage.removeItem(DRAFT_KEY);
+      localStorage.removeItem(draftKey);
       const appointmentIdForResult = data.appointment?.id || appointmentId;
       setResult({ patient_name: form.patientName, treatment: primaryTreatment, appointment_id: appointmentIdForResult, patient_id: data.appointment?.patient_id || patientProfile?.id });
-      setVisitSaved(true);
       setFormDirty(false);
       const cachedPatientId = data.appointment?.patient_id || patientProfile?.id || appointmentMeta?.patient_id;
       if (cachedPatientId) invalidateFetchCache(`/api/dashboard/patients/${cachedPatientId}`);
@@ -1921,7 +1952,7 @@ function VisitPageInner() {
   const layout = visitLayout || DEFAULT_VISIT_LAYOUT;
 
   const SECTIONS = {
-    chiefComplaint: () => patientProfile && (
+    chiefComplaint: () => (
       <div className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
         <h3 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Chief Complaint</h3>
         <textarea value={form.chiefComplaint} onChange={e => setForm(f => ({ ...f, chiefComplaint: e.target.value }))}
@@ -2029,37 +2060,33 @@ function VisitPageInner() {
       </div>
     ),
 
-    perToothEditor: () => selectedTooth && (
-      <div id="per-tooth-editor" className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
-        <PerToothDiagnosisPanel
-          toothNumber={selectedTooth}
-          currentEntry={selectedToothEntry}
-          diagnosisOptions={diagnosisOptions}
-          treatmentsFavorites={treatmentFavorites}
-          customTreatments={customTreatments}
-          history={selectedToothHistory}
-          onSave={handleToothSave}
-          onClose={handleToothClose}
-        />
-      </div>
-    ),
-
-    findings: () => patientProfile && (
+    findings: () => (
       <div className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
         <Findings
           toothDiagnoses={form.toothDiagnoses}
-          notes={form.notes}
           onToothSelect={(t) => { setSelectedTooth(t); }}
+        />
+        <VisitNotesCard
+          value={form.notes}
+          onChange={(value) => setForm(f => ({ ...f, notes: value }))}
         />
       </div>
     ),
 
-    overallDiagnosis: () => patientProfile && (
+    overallDiagnosis: () => (
       <div className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
-        <h3 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Overall Diagnosis</h3>
+        <h3 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Diagnosis</h3>
         <input type="text" value={form.diagnosis} onChange={e => setForm(f => ({ ...f, diagnosis: e.target.value }))}
-          className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-base leading-7 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all placeholder-gray-400"
+          className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-base leading-7 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-200 dark:focus:ring-emerald-800 transition-all placeholder-gray-400"
           placeholder="Overall diagnosis — e.g. Generalized chronic periodontitis with focal carious lesions" />
+        <div className="mt-3">
+          <ProvisionalDiagnosisCard
+            diagnosisOptions={diagnosisOptions}
+            selectedDiagnoses={form.diagnosisSelected}
+            onToggleDiagnosis={toggleDiagnosisOption}
+            showNotes={false}
+          />
+        </div>
       </div>
     ),
 
@@ -2225,7 +2252,7 @@ function VisitPageInner() {
         medicalHistory={medicalHistory}
         form={form} setForm={setForm}
         submitting={submitting} visitMode={visitMode}
-        visitSaved={visitSaved}
+        errors={errors}
         selectedTreatments={selectedTreatments}
         treatmentFees={treatmentFees}
         totalFees={totalFees}
@@ -2272,8 +2299,8 @@ function VisitPageInner() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900">
       <div className="p-3 pb-24 lg:pb-3">
-        {/* ── Title Bar ── */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        {/* ── Title Bar — patient context + persistent primary action ── */}
+        <div className="sticky top-14 md:top-0 z-20 -mx-3 px-3 py-2 mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-200/60 dark:border-gray-800/60">
           <div className="flex items-center gap-2 md:gap-3">
             {appointmentId && (
               <button onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')} className="p-1.5 md:p-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
@@ -2286,16 +2313,10 @@ function VisitPageInner() {
             <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Log Visit</h1>
           </div>
           <div className="flex items-center gap-2 md:gap-3 justify-end">
-            {formDirty && !visitSaved && (
-              <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-700 flex items-center gap-1 shadow-sm">
-                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+            {formDirty && (
+              <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-700 flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 Unsaved
-              </span>
-            )}
-            {!formDirty && visitSaved && (
-              <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-700 flex items-center gap-1 shadow-sm">
-                <CheckCircle2 className="w-3 h-3" />
-                Saved
               </span>
             )}
             <button type="button"
@@ -2311,10 +2332,18 @@ function VisitPageInner() {
               </svg>
               {showPreview ? 'Hide Preview' : 'Preview'}
             </button>
+            <button
+              type="submit"
+              form="visit-form"
+              disabled={submitting}
+              className="px-4 py-2 md:px-5 md:py-2.5 text-xs md:text-sm font-semibold rounded-xl bg-gray-900 text-white hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100 transition-colors active:scale-[0.98]"
+            >
+              {submitting ? 'Saving...' : getVisitModeLabel(visitMode)}
+            </button>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit}>
+        <form id="visit-form" onSubmit={handleSubmit}>
           {/* ── Draft restore banner ── */}
           {draftAvailable && (
             <div className="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-2xl p-4 flex items-center justify-between shadow-sm mb-4">
@@ -2464,68 +2493,42 @@ function VisitPageInner() {
           </div>
         </form>
 
-        {/* Mobile Sticky Bottom Bar */}
-        {patientProfile && (
-          <div className="fixed bottom-0 left-0 right-0 lg:hidden bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200/80 dark:border-gray-800/80 px-4 py-3 flex items-center justify-between z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-safe-bottom">
-            <div className="flex flex-col min-w-0">
-              <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate max-w-[150px]">
-                {patientProfile.name}
-              </span>
-              <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
-                ₹{totalFees.toLocaleString('en-IN')}
-              </span>
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setShowPreview(s => { const next = !s; setSidebarCollapsed(next); return next; })}
-                className={`p-2.5 rounded-xl border transition-all active:scale-95 flex items-center justify-center ${
-                  showPreview
-                    ? 'bg-blue-500 border-blue-500 text-white shadow-sm'
-                    : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:text-blue-500 hover:border-blue-200'
-                }`}
-                title="Preview Prescription"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-              </button>
-              {visitSaved ? (
-                <button
-                  type="button"
-                  onClick={() => handleSubmit()}
-                  className="px-4 py-2.5 text-sm font-semibold rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-100 dark:shadow-none hover:from-emerald-600 hover:to-emerald-700 transition-all active:scale-[0.98]"
-                >
-                  Checkout
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => handleSubmit()}
-                  disabled={submitting}
-                  className={`px-4 py-2.5 text-sm font-semibold rounded-xl transition-all active:scale-[0.98] flex items-center gap-1.5 ${
-                    submitting
-                      ? 'bg-gray-400 text-white cursor-not-allowed'
-                      : 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-md shadow-emerald-100 dark:shadow-none hover:from-emerald-600 hover:to-emerald-700'
-                  }`}
-                >
-                  {submitting ? (
-                    <>
-                      <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
-                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                      </svg>
-                      Saving...
-                    </>
-                  ) : (
-                    <span>{getVisitModeLabel(visitMode)}</span>
-                  )}
-                </button>
-              )}
-            </div>
+        {/* Mobile Sticky Bottom Bar — always available, including walk-ins */}
+        <div className="fixed bottom-0 left-0 right-0 lg:hidden bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200/80 dark:border-gray-800/80 px-4 py-3 flex items-center justify-between z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-safe-bottom">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[10px] font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate max-w-[150px]">
+              {patientProfile?.name || form.patientName || 'New patient'}
+            </span>
+            <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              ₹{totalFees.toLocaleString('en-IN')}
+            </span>
           </div>
-        )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowPreview(s => { const next = !s; setSidebarCollapsed(next); return next; })}
+              className={`p-2.5 rounded-xl border transition-all active:scale-95 flex items-center justify-center ${
+                showPreview
+                  ? 'bg-blue-500 border-blue-500 text-white shadow-sm'
+                  : 'bg-white dark:bg-gray-900 text-gray-500 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:text-blue-500 hover:border-blue-200'
+              }`}
+              title="Preview Prescription"
+            >
+              <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+              </svg>
+            </button>
+            <button
+              type="submit"
+              form="visit-form"
+              disabled={submitting}
+              className="px-4 py-2.5 text-sm font-semibold rounded-xl bg-gray-900 text-white hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100 transition-colors active:scale-[0.98]"
+            >
+              {submitting ? 'Saving...' : getVisitModeLabel(visitMode)}
+            </button>
+          </div>
+        </div>
 
         {/* ── Overlays ── */}
         {showPreview && (
