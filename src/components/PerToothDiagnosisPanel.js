@@ -380,7 +380,7 @@ export default function PerToothDiagnosisPanel({
   const panelContent = (
     <>
       {/* ── Hero Header ── */}
-      <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+      <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">🦷 Tooth {toothNumber}</h3>

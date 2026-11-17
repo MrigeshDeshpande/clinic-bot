@@ -186,15 +186,6 @@ export default function VisitPage() {
   );
 }
 
-function toothQuadrant(num) {
-  const q = Math.floor(num / 10);
-  if (q === 1) return 'UR';
-  if (q === 2) return 'UL';
-  if (q === 3) return 'LL';
-  if (q === 4) return 'LR';
-  return '';
-}
-
 function VisitPageInner() {
   const { showToast } = useContext(ToastContext);
   const { setSidebarCollapsed } = useContext(SidebarContext);
@@ -2583,29 +2574,18 @@ function VisitPageInner() {
         {/* ── Per-Tooth Side Panel ── */}
         {selectedTooth && (
           <div className="fixed inset-0 z-50 flex justify-end">
-            <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={handleToothClose} />
+            <div className="fixed inset-0 bg-black/25" onClick={handleToothClose} />
             <div className="relative w-full max-w-md bg-white dark:bg-gray-900 shadow-2xl border-l border-gray-200 dark:border-gray-700 overflow-y-auto">
-              <div className="sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between z-10">
-                <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
-                  Tooth #{selectedTooth} — {toothQuadrant(selectedTooth)}
-                </span>
-                <button type="button" onClick={handleToothClose}
-                  className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-                  <X className="w-4 h-4 text-gray-500" />
-                </button>
-              </div>
-              <div className="p-4">
-                <PerToothDiagnosisPanel
-                  toothNumber={selectedTooth}
-                  currentEntry={selectedToothEntry}
-                  diagnosisOptions={diagnosisOptions}
-                  treatmentsFavorites={treatmentFavorites}
-                  customTreatments={customTreatments}
-                  history={selectedToothHistory}
-                  onSave={handleToothSave}
-                  onClose={handleToothClose}
-                />
-              </div>
+              <PerToothDiagnosisPanel
+                toothNumber={selectedTooth}
+                currentEntry={selectedToothEntry}
+                diagnosisOptions={diagnosisOptions}
+                treatmentsFavorites={treatmentFavorites}
+                customTreatments={customTreatments}
+                history={selectedToothHistory}
+                onSave={handleToothSave}
+                onClose={handleToothClose}
+              />
             </div>
           </div>
         )}
