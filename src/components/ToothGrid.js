@@ -1,5 +1,6 @@
 'use client';
 import { useMemo, useRef, useState, useEffect, useCallback, memo } from 'react';
+import { getToothAnatomicalName } from '@/lib/dental/fdi';
 
 const UPPER = [18,17,16,15,14,13,12,11,21,22,23,24,25,26,27,28];
 const LOWER = [48,47,46,45,44,43,42,41,31,32,33,34,35,36,37,38];
@@ -87,7 +88,7 @@ function toothPath(num) {
 
 const ToothButton = memo(function ToothButton({
   num, entry, isActive, isSelected, multiSelect, onToothSelect, onContextMenu,
-  selectedTeeth, setSelectedTeeth, onQuickDiagnosis,
+  selectedTeeth, setSelectedTeeth, onQuickDiagnosis, onHover,
 }) {
   const diagnoses = entry?.diagnoses || [];
   const severity = entry?.severity || '';
@@ -118,16 +119,20 @@ const ToothButton = memo(function ToothButton({
       type="button"
       onClick={handleClick}
       onContextMenu={(e) => onContextMenu?.(num, e)}
+      onPointerEnter={(e) => {
+        if (e.pointerType === 'mouse' && !multiSelect) onHover?.(num, e.currentTarget.getBoundingClientRect());
+      }}
+      onPointerLeave={() => onHover?.(null)}
+      aria-label={`Tooth ${num}, ${getToothAnatomicalName(num)}${diagnoses.length ? ', ' + diagnoses.join(', ') : ''}`}
       className={`
         relative flex flex-col items-center justify-center
-        p-px rounded-lg transition-all duration-150 cursor-pointer min-w-[80px]
+        p-px rounded-lg transition-all duration-150 cursor-pointer min-w-0
         ${!multiSelect ? 'hover:scale-110 hover:z-10 hover:drop-shadow-lg active:scale-95' : ''}
         ${isActive && !multiSelect ? 'scale-110 z-10 ring-2 ring-blue-500/50 ring-offset-1 dark:ring-offset-gray-900 drop-shadow-lg' : ''}
         ${isSelected ? 'ring-2 ring-violet-500/60 ring-offset-1 dark:ring-offset-gray-900' : ''}
         ${isMissing ? 'opacity-40' : ''}
         ${multiSelect ? 'hover:ring-2 hover:ring-violet-300 dark:hover:ring-violet-600' : ''}
       `}
-      title={`Tooth #${num} (${toothQuadrant(num)})${diagnoses.length ? `\n${diagnoses.join(', ')}` : ''}${treatment ? `\nPlan: ${treatment}` : ''}${severity ? `\nSeverity: ${severity}` : ''}`}
     >
       <svg viewBox="0 0 24 24" className="w-full transition-all duration-150 overflow-visible">
         <defs>
@@ -265,8 +270,12 @@ export default function ToothGrid({
   const [menuStyle, setMenuStyle] = useState({});
 
   const [undoSnapshot, setUndoSnapshot] = useState(null);
+  const [activeQuadrant, setActiveQuadrant] = useState(0);
+  const [hoverInfo, setHoverInfo] = useState(null);
   const menuRef = useRef(null);
   const gridRef = useRef(null);
+  const scrollRef = useRef(null);
+  const scrollInnerRef = useRef(null);
 
   const toothMap = useMemo(() => {
     const map = {};
@@ -292,12 +301,46 @@ export default function ToothGrid({
     };
   }, [contextMenu]);
 
-  // Keyboard navigation
+  // Stable hover handler (used by memoized tooth buttons)
+  const handleHover = useCallback((num, rect) => {
+    if (!num || !rect) { setHoverInfo(null); return; }
+    const left = Math.max(8, Math.min(rect.left + rect.width / 2, window.innerWidth - 150));
+    setHoverInfo({ num, left, top: rect.top });
+  }, []);
+
+  // Single selection entry point — keeps the phone jump-chip highlight in sync with taps and keys.
+  const handleToothSelect = useCallback((num) => {
+    if (num != null) {
+      const idx = ALL_TEETH.indexOf(num);
+      if (idx >= 0) setActiveQuadrant(Math.floor((idx % 16) / 8));
+    }
+    onToothSelect?.(num);
+  }, [onToothSelect]);
+
+  // Keep both arches aligned on phones when a tooth is selected via tap or keyboard.
   useEffect(() => {
-    const grid = gridRef.current;
-    if (!grid || multiSelect) return;
+    if (selectedTooth == null || multiSelect) return;
+    if (typeof window !== 'undefined' && window.innerWidth >= 768) return;
+    const el = scrollRef.current;
+    const inner = scrollInnerRef.current;
+    if (!el || !inner || !inner.scrollWidth) return;
+    const idx = ALL_TEETH.indexOf(selectedTooth);
+    if (idx < 0) return;
+    const toothWidth = inner.scrollWidth / 16;
+    const col = idx % 16;
+    const target = col * toothWidth;
+    if (target < el.scrollLeft || target + toothWidth > el.scrollLeft + el.clientWidth) {
+      el.scrollTo({ left: Math.max(0, target - el.clientWidth / 2 + toothWidth / 2), behavior: 'smooth' });
+    }
+  }, [selectedTooth, multiSelect]);
+
+  // Keyboard navigation — bound to document so it keeps working while the editor is open.
+  useEffect(() => {
+    if (multiSelect) return;
     function handleKeyDown(e) {
-      if (selectedTooth == null) return;
+      if (selectedTooth == null || contextMenu) return;
+      const target = e.target;
+      if (target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable)) return;
       const idx = ALL_TEETH.indexOf(selectedTooth);
       if (idx === -1) return;
       let next = idx;
@@ -305,13 +348,29 @@ export default function ToothGrid({
       else if (e.key === 'ArrowLeft') { e.preventDefault(); next = Math.max(idx - 1, 0); }
       else if (e.key === 'ArrowDown') { e.preventDefault(); next = idx < 16 ? idx + 16 : idx; }
       else if (e.key === 'ArrowUp') { e.preventDefault(); next = idx >= 16 ? idx - 16 : idx; }
-      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToothSelect(selectedTooth); return; }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleToothSelect(selectedTooth); return; }
       else return;
-      if (next !== idx) onToothSelect(ALL_TEETH[next]);
+      if (next !== idx) handleToothSelect(ALL_TEETH[next]);
     }
-    grid.addEventListener('keydown', handleKeyDown);
-    return () => grid.removeEventListener('keydown', handleKeyDown);
-  }, [selectedTooth, multiSelect, onToothSelect]);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [selectedTooth, multiSelect, handleToothSelect, contextMenu]);
+
+  function scrollToQuadrant(index) {
+    const el = scrollRef.current;
+    const inner = scrollInnerRef.current;
+    if (!el || !inner || !inner.scrollWidth) return;
+    el.scrollTo({ left: index * (inner.scrollWidth / 16), behavior: 'smooth' });
+    setActiveQuadrant(Math.floor(index / 8));
+  }
+
+  function handleScroll() {
+    const el = scrollRef.current;
+    const inner = scrollInnerRef.current;
+    if (!el || !inner || !inner.scrollWidth) return;
+    const col = Math.round(el.scrollLeft / (inner.scrollWidth / 16));
+    setActiveQuadrant(Math.min(1, Math.floor(col / 8)));
+  }
 
   function handleContextMenu(num, e) {
     e.preventDefault();
@@ -388,11 +447,11 @@ export default function ToothGrid({
   function renderRow(teeth, labelLeft, labelRight) {
     return (
       <div className="flex items-start gap-0">
-        <div className="flex flex-col items-center pt-6 w-5 shrink-0">
+        <div className="hidden md:flex flex-col items-center pt-6 w-5 shrink-0">
           <span className="text-sm font-bold text-gray-400 dark:text-gray-500">{labelLeft}</span>
         </div>
         <div className="flex-1 min-w-0">
-          <div className="hidden sm:grid sm:grid-cols-16 gap-0">
+          <div className="grid grid-cols-16 gap-0">
             {teeth.map(num => (
               <ToothButton
                 key={num}
@@ -401,35 +460,17 @@ export default function ToothGrid({
                 isActive={selectedTooth === num}
                 isSelected={selectedTeeth.has(num)}
                 multiSelect={multiSelect}
-                onToothSelect={onToothSelect}
+                onToothSelect={handleToothSelect}
                 onContextMenu={handleContextMenu}
                 selectedTeeth={selectedTeeth}
                 setSelectedTeeth={setSelectedTeeth}
                 onQuickDiagnosis={onQuickDiagnosis}
+                onHover={handleHover}
               />
             ))}
           </div>
-          <div className="sm:hidden overflow-x-auto snap-x snap-mandatory scrollbar-thin">
-            <div className="grid grid-cols-16 gap-0 min-w-[1280px]">
-              {teeth.map(num => (
-                <ToothButton
-                  key={num}
-                  num={num}
-                  entry={toothMap[num]}
-                  isActive={selectedTooth === num}
-                  isSelected={selectedTeeth.has(num)}
-                  multiSelect={multiSelect}
-                  onToothSelect={onToothSelect}
-                  onContextMenu={handleContextMenu}
-                  selectedTeeth={selectedTeeth}
-                  setSelectedTeeth={setSelectedTeeth}
-                  onQuickDiagnosis={onQuickDiagnosis}
-                />
-              ))}
-            </div>
-          </div>
         </div>
-        <div className="flex flex-col items-center pt-6 w-5 shrink-0">
+        <div className="hidden md:flex flex-col items-center pt-6 w-5 shrink-0">
           <span className="text-sm font-bold text-gray-400 dark:text-gray-500">{labelRight}</span>
         </div>
       </div>
@@ -437,7 +478,7 @@ export default function ToothGrid({
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-3 sm:p-4" ref={gridRef} tabIndex={multiSelect ? -1 : 0} onKeyDown={() => {}}>
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-3 sm:p-4" ref={gridRef} tabIndex={multiSelect ? -1 : 0}>
       {/* Header */}
       <div className="flex items-center justify-between mb-2 px-0.5">
         <span className="text-base font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">Dental Chart</span>
@@ -457,13 +498,42 @@ export default function ToothGrid({
         </div>
       </div>
 
-      {renderRow(UPPER, 'UR', 'UL')}
-
-      <div className="flex items-center justify-center my-1">
-        <div className="w-10 h-px bg-gray-200 dark:bg-gray-700" />
+      {/* Jump chips — phones & small tablets. Both arches share one horizontal scroll, so there are two zones. */}
+      <div className="md:hidden flex items-center gap-1.5 mb-2">
+        <button
+          type="button"
+          onClick={() => scrollToQuadrant(0)}
+          className={`flex-1 px-2 py-1.5 text-[11px] font-semibold rounded-md border transition-colors ${
+            activeQuadrant === 0
+              ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+              : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
+          }`}
+        >
+          Right · 18–11 / 48–41
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollToQuadrant(8)}
+          className={`flex-1 px-2 py-1.5 text-[11px] font-semibold rounded-md border transition-colors ${
+            activeQuadrant === 1
+              ? 'bg-blue-50 dark:bg-blue-900/30 border-blue-300 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+              : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400'
+          }`}
+        >
+          Left · 21–28 / 31–38
+        </button>
       </div>
 
-      {renderRow(LOWER, 'LR', 'LL')}
+      {/* One scroll container for BOTH arches so FDI columns stay aligned on phones */}
+      <div ref={scrollRef} onScroll={handleScroll} className="overflow-x-auto md:overflow-visible scrollbar-thin -mx-1 px-1">
+        <div ref={scrollInnerRef} className="min-w-[1280px] md:min-w-0">
+          {renderRow(UPPER, 'UR', 'UL')}
+          <div className="flex items-center justify-center my-1">
+            <div className="w-10 h-px bg-gray-200 dark:bg-gray-700" />
+          </div>
+          {renderRow(LOWER, 'LR', 'LL')}
+        </div>
+      </div>
 
       {/* Bulk action bar */}
       {multiSelect && selectedTeeth.size > 0 && (
@@ -508,6 +578,27 @@ export default function ToothGrid({
               Clear
             </button>
           </div>
+        </div>
+      )}
+
+      {/* Hover info card — mouse only; touch users tap the tooth to open the full editor */}
+      {hoverInfo && !multiSelect && (
+        <div
+          className="pointer-events-none fixed z-[70] -translate-x-1/2 -translate-y-full mb-2 px-2.5 py-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 rounded-lg shadow-lg text-xs whitespace-nowrap max-w-[240px] truncate"
+          style={{ left: hoverInfo.left, top: hoverInfo.top }}
+        >
+          <span className="font-semibold">Tooth {hoverInfo.num}</span>
+          <span className="opacity-70"> · {toothQuadrant(hoverInfo.num)} · {getToothAnatomicalName(hoverInfo.num)}</span>
+          {(() => {
+            const e = toothMap[hoverInfo.num];
+            if (!e) return null;
+            return (
+              <>
+                {e.diagnoses?.length > 0 && <span className="opacity-70"> · {e.diagnoses.join(', ')}</span>}
+                {e.treatment && <span className="opacity-70"> · {e.treatment}</span>}
+              </>
+            );
+          })()}
         </div>
       )}
 
