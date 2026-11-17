@@ -11,6 +11,7 @@ import {
 import { formatDate as fmtDate } from '@/lib/date';
 import { fetchCached, invalidateFetchCache } from '@/lib/clientFetchCache';
 import { getTreatmentName } from '@/lib/treatments';
+import { surfaceLabel } from '@/lib/dental/fdi';
 import { VISIT_MODES } from '@/lib/visitModes';
 import { RATING_CATEGORIES, safeAvg } from '@/lib/constants';
 import { CLINIC } from '@/config/clinic';
@@ -53,6 +54,42 @@ function formatCurrency(amount) {
   return `₹${Number(amount || 0).toLocaleString('en-IN')}`;
 }
 
+// Clinical labels — keep raw stored enums out of the UI.
+const SEVERITY_LABELS = { mild: 'Mild', moderate: 'Moderate', severe: 'Severe' };
+const OUTCOME_LABELS = { successful: 'Successful', complication: 'Complication', ongoing: 'Ongoing', failed: 'Failed' };
+const STATUS_LABELS = { active: 'Active', treated: 'Treated', wip: 'In Progress' };
+function severityLabel(v) { return SEVERITY_LABELS[v] || v; }
+function outcomeLabel(v) { return OUTCOME_LABELS[v] || v; }
+function statusLabel(v) { return STATUS_LABELS[v] || v; }
+
+function severityClass(v) {
+  if (v === 'severe') return 'text-red-600 bg-red-50 dark:bg-red-900/30';
+  if (v === 'moderate') return 'text-orange-600 bg-orange-50 dark:bg-orange-900/30';
+  return 'text-amber-600 bg-amber-50 dark:bg-amber-900/30';
+}
+
+function outcomeColor(outcome) {
+  if (outcome === 'successful') return 'bg-emerald-400';
+  if (outcome === 'complication' || outcome === 'failed') return 'bg-red-400';
+  if (outcome === 'ongoing') return 'bg-blue-400';
+  return 'bg-gray-300 dark:bg-gray-600';
+}
+
+function outcomeIcon(outcome) {
+  if (outcome === 'successful') return '✓';
+  if (outcome === 'complication') return '⚠';
+  if (outcome === 'failed') return '✕';
+  if (outcome === 'ongoing') return '⟳';
+  return '';
+}
+
+function outcomeTextClass(outcome) {
+  if (outcome === 'successful') return 'text-emerald-600 dark:text-emerald-400';
+  if (outcome === 'complication' || outcome === 'failed') return 'text-red-600 dark:text-red-400';
+  if (outcome === 'ongoing') return 'text-blue-600 dark:text-blue-400';
+  return 'text-gray-500 dark:text-gray-400';
+}
+
 function getInitials(name) {
   if (!name || name === '?') return '?';
   return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
@@ -87,6 +124,7 @@ export default function PatientDetailPage() {
   const [patientReviews, setPatientReviews] = useState([]);
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', age: '', sex: '', phone: '', location: '' });
   const [saving, setSaving] = useState(false);
@@ -98,7 +136,6 @@ export default function PatientDetailPage() {
   const [messageText, setMessageText] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
   const [manualMode, setManualMode] = useState(false);
-  const [manualModeStartedAt, setManualModeStartedAt] = useState(null);
   const [endingChat, setEndingChat] = useState(false);
   const [family, setFamily] = useState([]);
   const [showLinkFamily, setShowLinkFamily] = useState(false);
@@ -108,9 +145,9 @@ export default function PatientDetailPage() {
   const [linkType, setLinkType] = useState('other');
   const [linking, setLinking] = useState(false);
   const [unlinking, setUnlinking] = useState(null);
-  const [googleMapsUrl, setGoogleMapsUrl] = useState('');
   const [sendingReviewLink, setSendingReviewLink] = useState(false);
   const [showMore, setShowMore] = useState(false);
+  const [expandedTooth, setExpandedTooth] = useState(null);
   const [patientRatings, setPatientRatings] = useState({});
   const moreRef = useRef(null);
   const visitsRef = useRef(null);
@@ -134,7 +171,7 @@ export default function PatientDetailPage() {
         setPatient(data.patient);
         setVisits(data.visits || []);
         if (data.patient?.patient_ratings) setPatientRatings(data.patient.patient_ratings);
-        if (data.review_url) setGoogleMapsUrl(data.review_url);
+        setLoadError(false);
         setEditForm({
           name: data.patient?.name || '',
           age: data.patient?.age?.toString() || '',
@@ -155,10 +192,7 @@ export default function PatientDetailPage() {
         }
         secondaryPromises.push(
           fetchCached(`/api/dashboard/patients/${id}/chat-mode`, {}, 30_000)
-            .then(cmData => {
-              setManualMode(cmData.manualMode);
-              setManualModeStartedAt(cmData.manualModeStartedAt);
-            })
+            .then(cmData => setManualMode(cmData.manualMode))
             .catch(() => {})
         );
         secondaryPromises.push(
@@ -175,6 +209,7 @@ export default function PatientDetailPage() {
         Promise.all(secondaryPromises).catch(() => {});
       } catch (e) {
         console.error('Failed to load patient', e);
+        setLoadError(true);
         setLoading(false);
       }
     }
@@ -321,6 +356,7 @@ export default function PatientDetailPage() {
       const data = await res.json();
       if (res.ok) {
         setPatient(prev => ({ ...prev, ...data.patient }));
+        invalidateFetchCache(`/api/dashboard/patients/${id}`);
         setEditing(false);
       } else {
         showToast(data.error || 'Failed to save', 'error');
@@ -351,6 +387,19 @@ export default function PatientDetailPage() {
     document.addEventListener('keydown', handle);
     return () => document.removeEventListener('keydown', handle);
   }, [showMore]);
+
+  // Tooth drawer: Escape to close, lock background scroll while open
+  useEffect(() => {
+    if (!expandedTooth) return;
+    function handle(e) { if (e.key === 'Escape') setExpandedTooth(null); }
+    document.addEventListener('keydown', handle);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handle);
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [expandedTooth]);
 
   async function sendGoogleReview() {
     const phone = patient?.phone;
@@ -412,9 +461,10 @@ export default function PatientDetailPage() {
   }, [visits]);
   const totalImages = useMemo(() => allVisitMedia.reduce((sum, g) => sum + g.images.length, 0), [allVisitMedia]);
   const [expandedImage, setExpandedImage] = useState(null);
-  const [expandedTooth, setExpandedTooth] = useState(null);
   const totalDue = useMemo(() => totalRevenue - totalCollected, [totalRevenue, totalCollected]);
-  const upcomingFollowUp = useMemo(() => completedVisits.find(v => v.follow_up_date && v.follow_up_status === 'pending' && v.follow_up_date >= new Date().toISOString().slice(0, 10)), [completedVisits]);
+  const upcomingFollowUp = useMemo(() => completedVisits
+    .filter(v => v.follow_up_date && v.follow_up_status === 'pending' && v.follow_up_date >= new Date().toISOString().slice(0, 10))
+    .sort((a, b) => a.follow_up_date.localeCompare(b.follow_up_date))[0] || null, [completedVisits]);
 
   if (loading) {
     return (
@@ -445,10 +495,22 @@ export default function PatientDetailPage() {
           <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-red-50 dark:bg-red-900/20 mb-4">
             <AlertCircle className="w-10 h-10 text-red-400" />
           </div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">Patient not found</h2>
-          <button onClick={() => router.push('/dashboard/patients')} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm">
-            Back to patients
-          </button>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            {loadError ? 'Unable to load patient' : 'Patient not found'}
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            {loadError ? 'Something went wrong while loading this record.' : 'This patient record does not exist or was removed.'}
+          </p>
+          <div className="flex items-center justify-center gap-4">
+            <button onClick={() => router.push('/dashboard/patients')} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm">
+              Back to patients
+            </button>
+            {loadError && (
+              <button onClick={() => window.location.reload()} className="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm">
+                Try again
+              </button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -517,12 +579,12 @@ export default function PatientDetailPage() {
                           <span className="text-gray-400 dark:text-gray-500">{patient.location}</span>
                         )}
                         <span className="flex items-center gap-1.5">
-                          Family <button onClick={() => setShowLinkFamily(true)} className="text-blue-500 hover:text-blue-600">+ Link Member</button>
+                          Family <button onClick={() => setShowLinkFamily(true)} className="text-blue-500 hover:text-blue-600 px-2 py-1 -my-1 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20">+ Link Member</button>
                         </span>
                       </>
                     )}
                   </div>
-                  {upcomingFollowUp && upcomingFollowUp.follow_up_status !== 'cancelled' && (
+                  {upcomingFollowUp && (
                     <div className="mt-1.5 text-xs text-amber-600 dark:text-amber-400">
                       Next Follow-up · {formatDate(upcomingFollowUp.follow_up_date)}
                       {upcomingFollowUp.follow_up_reason && <> · {upcomingFollowUp.follow_up_reason}</>}
@@ -546,9 +608,9 @@ export default function PatientDetailPage() {
                             type="button"
                             onClick={() => handleUnlinkPatient(member.relationship_id, member.name)}
                             disabled={unlinking === member.relationship_id}
-                            className="p-0.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 rounded-md hover:bg-gray-100/50 dark:hover:bg-gray-700 transition-colors"
+                            className="p-2 text-gray-400 hover:text-red-500 dark:hover:text-red-400 rounded-md hover:bg-gray-100/50 dark:hover:bg-gray-700 transition-colors"
                           >
-                            <X className="w-3 h-3" />
+                            <X className="w-4 h-4" />
                           </button>
                         </div>
                       ))}
@@ -636,7 +698,7 @@ export default function PatientDetailPage() {
                         </button>
                         {showMore && (
                           <div className="absolute right-0 top-full mt-1 z-50 min-w-[180px] bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl py-1.5">
-                            <button onClick={() => { setShowMore(false); setShowMessageModal(true); }} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">
+                            <button onClick={() => { setShowMore(false); setShowMessages(true); setShowMessageModal(true); }} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">
                               <MessageSquare className="w-4 h-4 text-blue-500" /> Message
                             </button>
                             <button onClick={async () => { setShowMore(false); const latest = completedVisits[0]; if (!latest) { showToast('No completed visits', 'error'); return; } try { const res = await fetch(`/api/dashboard/visits/${latest.id}/prescription`, { method: 'POST' }); const data = await res.json(); if (res.ok && data.url) window.open(data.url, '_blank'); else showToast(data.error || 'Failed', 'error'); } catch { showToast('Network error', 'error'); } }} className="w-full flex items-center gap-2.5 px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">
@@ -729,21 +791,22 @@ export default function PatientDetailPage() {
                         {Array.isArray(visit.tooth_diagnoses) && visit.tooth_diagnoses.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
                             {visit.tooth_diagnoses.map((td, ti) => (
-                              <span key={ti} className="inline-flex items-center gap-1 px-2 py-1 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-300">
+                              <span key={ti} className="inline-flex flex-wrap items-center gap-1 max-w-full px-2 py-1 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-300 break-words">
                                 #{td.tooth}
-                                {td.surface && <span className="opacity-50">{td.surface}</span>}
+                                {td.surface && <span className="opacity-50">{surfaceLabel(td.surface, td.tooth)}</span>}
                                 <span className="text-gray-300 dark:text-gray-600">—</span>
-                                {td.diagnoses.join(', ')}
+                                {td.diagnoses?.join(', ')}
                                 {td.treatment && <><span className="text-gray-300 dark:text-gray-600">|</span><span className="text-emerald-600 dark:text-emerald-400">{getTreatmentName(td.treatment)}</span></>}
                                 {td.severity && (
-                                  <span className={`text-xs px-1 py-0.5 rounded ${
-                                    td.severity === 'severe' ? 'text-red-600 bg-red-50 dark:bg-red-900/30' :
-                                    td.severity === 'moderate' ? 'text-orange-600 bg-orange-50 dark:bg-orange-900/30' :
-                                    'text-amber-600 bg-amber-50 dark:bg-amber-900/30'
-                                  }`}>{td.severity}</span>
+                                  <span className={`text-xs px-1 py-0.5 rounded ${severityClass(td.severity)}`}>{severityLabel(td.severity)}</span>
                                 )}
-                                {td.status === 'treated' && <span className="text-xs text-emerald-500 bg-emerald-50 dark:bg-emerald-900/30 px-1 py-0.5 rounded">✓ Treated</span>}
-                                {td.status === 'wip' && <span className="text-xs text-blue-500 bg-blue-50 dark:bg-blue-900/30 px-1 py-0.5 rounded">In Progress</span>}
+                                {td.status && (
+                                  <span className={`text-xs px-1 py-0.5 rounded ${
+                                    td.status === 'treated' ? 'text-emerald-600 bg-emerald-50 dark:bg-emerald-900/30' :
+                                    td.status === 'wip' ? 'text-blue-600 bg-blue-50 dark:bg-blue-900/30' :
+                                    'text-gray-500 bg-gray-50 dark:bg-gray-800'
+                                  }`}>{statusLabel(td.status)}</span>
+                                )}
                               </span>
                             ))}
                           </div>
@@ -897,7 +960,7 @@ export default function PatientDetailPage() {
             </button>
             {showMedical && (
             <div className="px-4 md:px-6 pb-4 md:pb-6">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2 [&>span]:max-w-full [&>span]:break-words">
               {patient.allergies && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-300 text-xs font-medium border border-red-100 dark:border-red-800">
                   <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
@@ -1060,21 +1123,6 @@ export default function PatientDetailPage() {
               const toothKeys = Object.keys(toothTimeline).sort((a, b) => Number(a) - Number(b));
               if (toothKeys.length === 0) return null;
 
-              function outcomeColor(outcome) {
-                if (outcome === 'successful') return 'bg-emerald-400';
-                if (outcome === 'complication' || outcome === 'failed') return 'bg-red-400';
-                if (outcome === 'ongoing') return 'bg-blue-400';
-                return 'bg-gray-300 dark:bg-gray-600';
-              }
-
-              function outcomeIcon(outcome) {
-                if (outcome === 'successful') return '✓';
-                if (outcome === 'complication') return '⚠';
-                if (outcome === 'failed') return '✕';
-                if (outcome === 'ongoing') return '⟳';
-                return '';
-              }
-
               const selectedEntries = expandedTooth ? toothTimeline[expandedTooth] : null;
 
               return (
@@ -1090,7 +1138,7 @@ export default function PatientDetailPage() {
                     <div className="flex flex-wrap gap-2">
                       {toothKeys.map(tooth => {
                         const entries = toothTimeline[tooth];
-                        const latest = entries[entries.length - 1];
+                        const latest = entries[0]; // completedVisits is newest-first
                         return (
                           <button
                             key={tooth}
@@ -1117,12 +1165,12 @@ export default function PatientDetailPage() {
                       <div className="fixed top-0 right-0 h-full w-full max-w-md bg-white dark:bg-gray-900 shadow-2xl z-50 overflow-y-auto">
                         <div className="sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-100 dark:border-gray-800 px-5 py-4 flex items-center justify-between z-10">
                           <div className="flex items-center gap-2.5">
-                            <span className={`w-3 h-3 rounded-full ${outcomeColor(selectedEntries[selectedEntries.length - 1].outcome)}`} />
+                            <span className={`w-3 h-3 rounded-full ${outcomeColor(selectedEntries[0].outcome)}`} />
                             <h3 className="font-bold text-gray-900 dark:text-gray-100">#{expandedTooth} History</h3>
                             <span className="text-xs text-gray-400">({selectedEntries.length} visit{selectedEntries.length > 1 ? 's' : ''})</span>
                           </div>
-                          <button onClick={() => setExpandedTooth(null)} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
-                            <X className="w-4 h-4 text-gray-400" />
+                          <button onClick={() => setExpandedTooth(null)} aria-label="Close tooth history" className="p-2.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                            <X className="w-5 h-5 text-gray-400" />
                           </button>
                         </div>
                         <div className="p-5 space-y-3">
@@ -1134,19 +1182,16 @@ export default function PatientDetailPage() {
                               </div>
                               <div className="flex-1 min-w-0 space-y-1">
                                 <div className="flex flex-wrap items-center gap-2">
-                                  <span className="font-semibold text-gray-900 dark:text-gray-100">{formatDate(e.date).slice(0, 6)}</span>
-                                  {e.surface && <span className="text-gray-400">({e.surface})</span>}
+                                  <span className="font-semibold text-gray-900 dark:text-gray-100">{formatDate(e.date)}</span>
+                                  {e.surface && <span className="text-gray-400">({surfaceLabel(e.surface, expandedTooth)})</span>}
+                                  {e.status && <span className="text-xs text-gray-500 dark:text-gray-400">{statusLabel(e.status)}</span>}
                                   {e.severity && (
-                                    <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${
-                                      e.severity === 'severe' ? 'text-red-600 bg-red-50 dark:bg-red-900/30' :
-                                      e.severity === 'moderate' ? 'text-orange-600 bg-orange-50 dark:bg-orange-900/30' :
-                                      'text-amber-600 bg-amber-50 dark:bg-amber-900/30'
-                                    }`}>{e.severity}</span>
+                                    <span className={`text-xs font-medium px-1.5 py-0.5 rounded ${severityClass(e.severity)}`}>{severityLabel(e.severity)}</span>
                                   )}
                                 </div>
-                                <p className="text-gray-700 dark:text-gray-300 font-medium">{e.diagnoses.join(', ')}</p>
+                                <p className="text-gray-700 dark:text-gray-300 font-medium">{e.diagnoses?.join(', ')}</p>
                                 {e.treatment && <p className="text-emerald-600 dark:text-emerald-400">Plan: {getTreatmentName(e.treatment)}</p>}
-                                {e.outcome && <p className="font-medium" style={{ color: e.outcome === 'successful' ? '#059669' : e.outcome === 'complication' || e.outcome === 'failed' ? '#dc2626' : '#2563eb' }}>{outcomeIcon(e.outcome)} {e.outcome}</p>}
+                                {e.outcome && <p className={`font-medium ${outcomeTextClass(e.outcome)}`}>{outcomeIcon(e.outcome)} {outcomeLabel(e.outcome)}</p>}
                                 {e.notes && <p className="text-gray-400 dark:text-gray-500 italic text-xs">{e.notes}</p>}
                               </div>
                             </div>
@@ -1159,14 +1204,15 @@ export default function PatientDetailPage() {
               );
             })()}
 
-        {/* Patient Reviews (Doctor's per-visit reviews) */}
-        {patientReviews.length > 0 && (
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
+        {/* Doctor ratings + patient reviews */}
+        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
             <button onClick={() => setShowReviews(v => !v)} className="w-full flex items-center gap-2.5 px-4 md:px-6 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-left">
               <svg className={`w-3.5 h-3.5 text-gray-400 transition-transform ${showReviews ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" /></svg>
               <Star className="w-4 h-4 text-blue-500" />
-              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Patient Reviews</span>
-              <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-medium">{patientReviews.length}</span>
+              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Ratings &amp; Reviews</span>
+              {patientReviews.length > 0 && (
+                <span className="ml-auto inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-xs font-medium">{patientReviews.length}</span>
+              )}
             </button>
             {showReviews && (
               <div className="px-4 md:px-6 pb-4 md:pb-6 space-y-4">
@@ -1192,7 +1238,9 @@ export default function PatientDetailPage() {
                                   method: 'PATCH',
                                   headers: { 'Content-Type': 'application/json' },
                                   body: JSON.stringify({ patient_ratings: next }),
-                                }).catch(() => {});
+                                })
+                                  .then(() => invalidateFetchCache(`/api/dashboard/patients/${id}`))
+                                  .catch(() => {});
                               }}
                               className={`w-5 h-5 flex items-center justify-center rounded transition-all hover:scale-110 active:scale-90 ${
                                 (patientRatings[cat.key] || 0) >= star
@@ -1259,8 +1307,7 @@ export default function PatientDetailPage() {
                 })}
               </div>
             )}
-          </div>
-        )}
+        </div>
 
         {/* Messages */}
         {messages.length > 0 && (
