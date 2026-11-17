@@ -346,13 +346,6 @@ function VisitPageInner() {
   const draftSessionId = useRef(getDraftSessionId()).current;
   const draftKey = draftKeyFor(appointmentId, draftSessionId);
 
-  const hasDraftContent = useCallback(() => Boolean(
-    form.patientName || form.diagnosis || form.medicines.length > 0 || form.notes ||
-    Object.keys(treatmentFees).length > 0 || form.followUpDate || form.adviceSelected.length > 0 ||
-    form.diagnosisSelected.length > 0 || form.toothDiagnoses.length > 0 || form.chiefComplaint ||
-    form.generalExamination || form.extraOralExamination
-  ), [form, treatmentFees]);
-
   const [patientVisits, setPatientVisits] = useState([]);
   const [patientMessages, setPatientMessages] = useState([]);
   const [patientFamily, setPatientFamily] = useState([]);
@@ -369,6 +362,15 @@ function VisitPageInner() {
     }
     return initial;
   });
+
+  // Declared after form + treatmentFees — both are read by the callback body.
+  const hasDraftContent = useCallback(() => Boolean(
+    form.patientName || form.diagnosis || form.medicines.length > 0 || form.notes ||
+    Object.keys(treatmentFees).length > 0 || form.followUpDate || form.adviceSelected.length > 0 ||
+    form.diagnosisSelected.length > 0 || form.toothDiagnoses.length > 0 || form.chiefComplaint ||
+    form.generalExamination || form.extraOralExamination
+  ), [form, treatmentFees]);
+
   const [consultationFee, setConsultationFee] = useState(CONSULTATION_DEFAULT);
 
   const selectedTreatments = Object.keys(treatmentFees);
