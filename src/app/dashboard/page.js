@@ -3,7 +3,7 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DollarSign, CalendarDays, Clock, XCircle, Plus, Users, LayoutGrid, Columns3, ChevronUp, ChevronDown, Search, CheckCircle2, X } from 'lucide-react';
+import { DollarSign, CalendarDays, Clock, XCircle, Plus, Users, LayoutGrid, Columns3, ChevronUp, ChevronDown, Search, CheckCircle2, X, Zap } from 'lucide-react';
 import Calendar from '@/components/Calendar';
 import WeekView from '@/components/WeekView';
 import DayTimeline from '@/components/DayTimeline';
@@ -23,16 +23,6 @@ function StatusBadge({ status, arrivalStatus }) {
   if (arrivalStatus === 'arrived') return <span className="px-3 py-1 rounded-full text-sm font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">Waiting</span>;
   return <span className="px-3 py-1 rounded-full text-sm font-medium bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700">Scheduled</span>;
 }
-
-const FINANCIAL_CARDS = ['revenue', 'outstanding'];
-
-const COLOR_MAP = {
-  total: { text: 'text-gray-900 dark:text-gray-100', icon: 'text-gray-400 dark:text-gray-500', bg: 'bg-gray-50 dark:bg-gray-800', ring: 'ring-gray-100 dark:ring-gray-700' },
-  waiting: { text: 'text-amber-600 dark:text-amber-400', icon: 'text-amber-400', bg: 'bg-amber-50 dark:bg-amber-900/30', ring: 'ring-amber-100 dark:ring-amber-800' },
-  in_session: { text: 'text-blue-600 dark:text-blue-400', icon: 'text-blue-400', bg: 'bg-blue-50 dark:bg-blue-900/30', ring: 'ring-blue-100 dark:ring-blue-800' },
-  completed: { text: 'text-green-600 dark:text-green-400', icon: 'text-green-400', bg: 'bg-green-50 dark:bg-green-900/30', ring: 'ring-green-100 dark:ring-green-800' },
-  revenue: { text: 'text-emerald-700 dark:text-emerald-400', icon: 'text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-900/30', ring: 'ring-emerald-100 dark:ring-emerald-800' },
-};
 
 const CARD_STYLE_MAP = {
   total: {
@@ -95,7 +85,7 @@ function QuickBookForm({ date, time, onClose, onBooked }) {
   const [patientAge, setPatientAge] = useState('');
   const [patientSex, setPatientSex] = useState('');
   const [selectedTime, setSelectedTime] = useState(time || '');
-  const [treatment, setTreatment] = useState('');
+  const [treatment, setTreatment] = useState('Consultation');
   const [location, setLocation] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searchState, setSearchState] = useState('idle');
@@ -433,9 +423,9 @@ function QuickBookForm({ date, time, onClose, onBooked }) {
         </div>
       )}
 
-      {/* Treatment Dropdown */}
+      {/* Treatment — optional, confirmed during the visit */}
       <div>
-        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Treatment</label>
+        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Treatment <span className="font-normal text-gray-400 dark:text-gray-500">(optional)</span></label>
         <div className="relative">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 5-7-5m0 0l7 5 7-5" />
@@ -445,13 +435,14 @@ function QuickBookForm({ date, time, onClose, onBooked }) {
             onChange={e => setTreatment(e.target.value)}
             className="w-full pl-9 pr-8 py-2.5 border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-gray-200 dark:focus:ring-gray-600 focus:border-gray-300 dark:focus:border-gray-500 text-gray-900 dark:text-gray-100 appearance-none cursor-pointer transition-colors"
           >
-            <option value="">Select treatment...</option>
+            <option value="Consultation">Consultation</option>
             {TREATMENT_NAMES.map(t => <option key={t} value={t}>{t}</option>)}
           </select>
           <svg className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 dark:text-gray-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 5-7-5" />
           </svg>
         </div>
+        <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Final treatment is decided during the visit.</p>
       </div>
 
       {error && (
@@ -729,14 +720,13 @@ export default function DashboardPage() {
   const [slotDefinitions, setSlotDefinitions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [overviewError, setOverviewError] = useState(null);
-  const [viewMode, setViewMode] = useState('month');
+  const [viewMode, setViewMode] = useState('day');
   const [bookingModal, setBookingModal] = useState({ open: false, time: null });
   const [refreshKey, setRefreshKey] = useState(0);
   const [recentBookings, setRecentBookings] = useState([]);
   const [selectedAppointment, setSelectedAppointment] = useState(null);
   const [showQuickCheckout, setShowQuickCheckout] = useState(null);
   const [showWalkIn, setShowWalkIn] = useState(null);
-  const [fabOpen, setFabOpen] = useState(false);
   const [attentionData, setAttentionData] = useState(null);
   const bookSlotRef = useRef(null);
 
@@ -756,21 +746,19 @@ export default function DashboardPage() {
 
   useEffect(() => {
     let cancelled = false;
-  const d = parseDateOnly(selectedDate) || new Date();
+    const d = parseDateOnly(selectedDate) || new Date();
     const year = d.getFullYear();
     const month = d.getMonth() + 1;
 
     Promise.all([
       fetchCached(`/api/dashboard/appointments?date=${selectedDate}`),
       fetchCached(`/api/dashboard/calendar?year=${year}&month=${month}`),
-      fetchCached('/api/dashboard/attention'),
     ])
-      .then(([apptData, calData, attnData]) => {
+      .then(([apptData, calData]) => {
         if (cancelled) return;
         setData(apptData);
         setDatesData(calData.dates || {});
         if (calData.slotDefinitions) setSlotDefinitions(calData.slotDefinitions);
-        setAttentionData(attnData);
         setLoading(false);
       })
       .catch(e => {
@@ -780,6 +768,18 @@ export default function DashboardPage() {
 
     return () => { cancelled = true; };
   }, [selectedDate, refreshKey]);
+
+  // Attention is independent — a slow or failing request never blocks the dashboard.
+  useEffect(() => {
+    let cancelled = false;
+    fetchCached('/api/dashboard/attention')
+      .then(attnData => { if (!cancelled) setAttentionData(attnData); })
+      .catch(e => {
+        console.warn('Attention fetch failed:', e);
+        if (!cancelled) setAttentionData(null);
+      });
+    return () => { cancelled = true; };
+  }, [refreshKey]);
 
   // Keep ref updated to avoid React Compiler stale closures in child components
   useEffect(() => {
@@ -823,18 +823,21 @@ export default function DashboardPage() {
     setShowQuickCheckout(null);
     setSelectedAppointment(null);
     showToast('Visit completed', 'success');
+    invalidateFetchCache('/api/dashboard/attention');
     setRefreshKey(k => k + 1);
   }
 
   function handleWalkInSuccess() {
     setShowWalkIn(null);
     showToast('Walk-in completed', 'success');
+    invalidateFetchCache('/api/dashboard/attention');
     setRefreshKey(k => k + 1);
   }
 
   const totals = data?.totals || {};
   const appointments = data?.appointments || [];
   const confirmed = appointments.filter(a => a.status === 'confirmed');
+  const nextAppointment = [...confirmed].sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0] || null;
   const completed = appointments.filter(a => a.status === 'completed');
   const todayRevenue = completed.reduce((sum, a) => sum + Number(a.consultation_fee || 0) + Number(a.treatment_charges || 0) + Number(a.medicine_charges || 0), 0);
   const todayCollected = completed.reduce((sum, a) => sum + Number(a.paid_amount || 0), 0);
@@ -879,6 +882,11 @@ export default function DashboardPage() {
           <div className="min-w-0">
             <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 tracking-tight leading-none">Dashboard</h1>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-tight">{formatDateLong(selectedDate)}</p>
+            {nextAppointment && (
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">
+                Next: <span className="font-medium text-gray-700 dark:text-gray-300">{nextAppointment.time}</span> · {nextAppointment.patient_name}
+              </p>
+            )}
           </div>
           <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5 w-full md:w-auto">
             <button
@@ -1028,33 +1036,15 @@ export default function DashboardPage() {
       )
       }
 
-      {/* FAB — quick actions */}
-      <div className="fixed bottom-6 right-6 z-40 flex flex-col items-end gap-2">
-          {fabOpen && (
-            <div className="animate-scale-in origin-bottom-right space-y-1.5 mb-1">
-              <button
-                onClick={() => { setShowWalkIn({ date: null, time: null }); setFabOpen(false); }}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl shadow-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all w-full active:scale-[0.97]"
-              >
-                <span className="text-lg">⚡</span>
-                Quick Walk-In
-              </button>
-              <button
-                onClick={() => { setBookingModal({ open: true, time: null }); setFabOpen(false); }}
-                className="flex items-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl shadow-lg hover:bg-gray-50 dark:hover:bg-gray-700 transition-all w-full active:scale-[0.97]"
-              >
-                <Plus className="w-4 h-4" />
-                New Appointment
-              </button>
-            </div>
-          )}
-          <button
-            onClick={() => setFabOpen(o => !o)}
-            className="w-12 h-12 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-full shadow-xl shadow-gray-900/20 dark:shadow-white/10 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
-          >
-            {fabOpen ? <ChevronUp className="w-5 h-5" /> : <Plus className="w-5 h-5" />}
-          </button>
-        </div>
+      {/* FAB — quick walk-in only; global booking stays in the header */}
+      <button
+        onClick={() => setShowWalkIn({ date: null, time: null })}
+        title="Quick Walk-In"
+        aria-label="Quick Walk-In"
+        className="fixed bottom-6 right-6 z-40 w-12 h-12 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-full shadow-xl shadow-gray-900/20 dark:shadow-white/10 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
+      >
+        <Zap className="w-5 h-5" />
+      </button>
 
       {/* Financial Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
@@ -1121,7 +1111,7 @@ export default function DashboardPage() {
             </div>
             {todayPending > 0 && (
               <div className="col-span-2 sm:col-span-1 sm:ml-auto">
-                <button onClick={() => router.push('/dashboard/appointments?status=completed')}
+                <button onClick={() => router.push('/dashboard/due-reminders')}
                   className="w-full sm:w-auto px-3.5 py-2 text-xs font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded-xl border border-amber-200 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all active:scale-[0.98] cursor-pointer">
                   Collect Pending
                 </button>
