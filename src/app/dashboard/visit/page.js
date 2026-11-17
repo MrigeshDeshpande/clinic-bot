@@ -186,6 +186,15 @@ export default function VisitPage() {
   );
 }
 
+function toothQuadrant(num) {
+  const q = Math.floor(num / 10);
+  if (q === 1) return 'UR';
+  if (q === 2) return 'UL';
+  if (q === 3) return 'LL';
+  if (q === 4) return 'LR';
+  return '';
+}
+
 function VisitPageInner() {
   const { showToast } = useContext(ToastContext);
   const { setSidebarCollapsed } = useContext(SidebarContext);
@@ -209,7 +218,6 @@ function VisitPageInner() {
   const [adviceOptions, setAdviceOptions] = useState([]);
   const [diagnosisOptions, setDiagnosisOptions] = useState([]);
   const [selectedTooth, setSelectedTooth] = useState(null);
-  const sheetTouchStartY = useRef(null);
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
   const [errors, setErrors] = useState({});
@@ -320,18 +328,6 @@ function VisitPageInner() {
     });
   }, []);
   const handleToothClose = useCallback(() => setSelectedTooth(null), []);
-
-  // Bottom sheet: swipe the grab handle down to close (phones/tablets only).
-  const handleSheetTouchStart = useCallback((e) => {
-    sheetTouchStartY.current = e.touches?.[0]?.clientY ?? null;
-  }, []);
-  const handleSheetTouchEnd = useCallback((e) => {
-    const start = sheetTouchStartY.current;
-    sheetTouchStartY.current = null;
-    if (start == null) return;
-    const dy = (e.changedTouches?.[0]?.clientY ?? start) - start;
-    if (dy > 80) handleToothClose();
-  }, [handleToothClose]);
 
   const toggleDiagnosisOption = useCallback((item) => {
     setForm(f => ({
@@ -514,7 +510,6 @@ function VisitPageInner() {
   // Auto-save draft
   const [draftRestored, setDraftRestored] = useState(false);
   const [draftAvailable, setDraftAvailable] = useState(false);
-  const [lastDraftSavedAt, setLastDraftSavedAt] = useState(null);
 
   // Templates
   const [templates, setTemplates] = useState([]);
@@ -809,10 +804,6 @@ function VisitPageInner() {
       };
       try {
         localStorage.setItem(draftKey, JSON.stringify(draft));
-        setLastDraftSavedAt(draft.savedAt);
-        // The draft is now safely persisted — clear the transient "Unsaved" state
-        // so the header shows the quiet "Draft saved · time" confirmation instead.
-        setFormDirty(false);
       } catch {}
     }, 1000);
     return () => {
@@ -1598,7 +1589,6 @@ function VisitPageInner() {
       }
 
       localStorage.removeItem(draftKey);
-      setLastDraftSavedAt(null);
       const appointmentIdForResult = data.appointment?.id || appointmentId;
       setResult({ patient_name: form.patientName, treatment: primaryTreatment, appointment_id: appointmentIdForResult, patient_id: data.appointment?.patient_id || patientProfile?.id });
       setFormDirty(false);
@@ -1948,19 +1938,6 @@ function VisitPageInner() {
     );
   }
   const toothChartProps = { diagnosisOptions, form, stableSetSelectedTooth, selectedTooth, handleQuickDiagnosis, handleToothEntryUpdate, appointmentId, appointmentMeta };
-  // One editor instance, presented inline on desktop and as a bottom sheet on phones/tablets.
-  const perToothEditor = selectedTooth ? (
-    <PerToothDiagnosisPanel
-      toothNumber={selectedTooth}
-      currentEntry={selectedToothEntry}
-      diagnosisOptions={diagnosisOptions}
-      treatmentsFavorites={treatmentFavorites}
-      customTreatments={customTreatments}
-      history={selectedToothHistory}
-      onSave={handleToothSave}
-      onClose={handleToothClose}
-    />
-  ) : null;
   const mediaProps = { fileInputRef, handleMediaUpload, uploadingMedia, setShowCamera, galleryInputRef, mediaFiles, getFilePreview, getFileIcon, removeMediaFile };
   const currentAppointmentMedia = Array.isArray(appointmentMeta?.chit_media) ? appointmentMeta.chit_media : [];
   const previousVisitMediaGroups = (patientVisits || [])
@@ -2082,12 +2059,6 @@ function VisitPageInner() {
       <div className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
         <h2 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Tooth Chart</h2>
         <ToothChartCard toothChartProps={toothChartProps} />
-        {/* Desktop/landscape tablet: editor expands inline under the chart — no overlay, chart stays visible */}
-        {perToothEditor && (
-          <div className="hidden lg:block mt-4 animate-fade-in">
-            {perToothEditor}
-          </div>
-        )}
       </div>
     ),
 
@@ -2344,11 +2315,6 @@ function VisitPageInner() {
             <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Log Visit</h1>
           </div>
           <div className="flex items-center gap-2 md:gap-3 justify-end">
-            {lastDraftSavedAt && !formDirty && (
-              <span className="hidden md:inline-flex text-[11px] text-gray-400 dark:text-gray-500 font-medium">
-                Draft saved · {new Date(lastDraftSavedAt).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true })}
-              </span>
-            )}
             {formDirty && (
               <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-700 flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
@@ -2614,22 +2580,31 @@ function VisitPageInner() {
           }} />
         )}
 
-        {/* ── Per-Tooth Editor — bottom sheet on phones/tablets; inline under chart on desktop ── */}
-        {selectedTooth && perToothEditor && (
-          <div className="lg:hidden fixed inset-0 z-50 flex items-end">
-            {/* Soft scrim, no blur — the chart behind stays legible */}
-            <div className="absolute inset-0 bg-gray-900/20 animate-backdrop-in" onClick={handleToothClose} />
-            <div className="relative w-full max-h-[76vh] sm:max-h-[64vh] bg-white dark:bg-gray-900 rounded-t-2xl shadow-[0_-8px_30px_rgba(0,0,0,0.12)] border-t border-gray-200 dark:border-gray-700 flex flex-col overflow-hidden animate-sheet-up">
-              {/* Grab handle — swipe down (or tap the scrim / X) to close */}
-              <div
-                className="shrink-0 flex justify-center py-2.5 cursor-grab active:cursor-grabbing touch-none"
-                onTouchStart={handleSheetTouchStart}
-                onTouchEnd={handleSheetTouchEnd}
-              >
-                <div className="w-10 h-1.5 rounded-full bg-gray-300 dark:bg-gray-600" />
+        {/* ── Per-Tooth Side Panel ── */}
+        {selectedTooth && (
+          <div className="fixed inset-0 z-50 flex justify-end">
+            <div className="fixed inset-0 bg-black/30 backdrop-blur-sm" onClick={handleToothClose} />
+            <div className="relative w-full max-w-md bg-white dark:bg-gray-900 shadow-2xl border-l border-gray-200 dark:border-gray-700 overflow-y-auto">
+              <div className="sticky top-0 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-700 px-4 py-3 flex items-center justify-between z-10">
+                <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                  Tooth #{selectedTooth} — {toothQuadrant(selectedTooth)}
+                </span>
+                <button type="button" onClick={handleToothClose}
+                  className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  <X className="w-4 h-4 text-gray-500" />
+                </button>
               </div>
-              <div className="overflow-y-auto overscroll-contain">
-                {perToothEditor}
+              <div className="p-4">
+                <PerToothDiagnosisPanel
+                  toothNumber={selectedTooth}
+                  currentEntry={selectedToothEntry}
+                  diagnosisOptions={diagnosisOptions}
+                  treatmentsFavorites={treatmentFavorites}
+                  customTreatments={customTreatments}
+                  history={selectedToothHistory}
+                  onSave={handleToothSave}
+                  onClose={handleToothClose}
+                />
               </div>
             </div>
           </div>

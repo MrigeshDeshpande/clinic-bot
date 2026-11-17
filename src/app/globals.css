@@ -292,15 +292,6 @@ textarea {
   animation: backdropIn 0.2s ease-out forwards;
 }
 
-/* ─── Bottom sheet slide-up ─── */
-@keyframes sheetUp {
-  from { transform: translateY(16px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
-}
-.animate-sheet-up {
-  animation: sheetUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-}
-
 /* ─── Scale pulse for stat cards on hover ─── */
 @keyframes pulse-subtle {
   0%, 100% { transform: scale(1); }

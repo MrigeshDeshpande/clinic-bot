@@ -383,7 +383,7 @@ export default function PerToothDiagnosisPanel({
       <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-700">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">Tooth {toothNumber}</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">🦷 Tooth {toothNumber}</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">{getToothAnatomicalName(toothNumber)}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
@@ -392,11 +392,26 @@ export default function PerToothDiagnosisPanel({
         </div>
       </div>
 
-      <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
-        {/* ── Left column: surface + diagnosis + history ── */}
-        <div className="space-y-4">
+      <div className="p-4 space-y-4">
+        {/* ── History (prominent, second only to header) ── */}
+        {timeline.length > 0 && (
+          <div className="bg-gray-50 dark:bg-gray-800/40 rounded-xl px-3 py-2.5">
+            <h4 className="text-lg font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">History</h4>
+            <div className="space-y-1">
+              {timeline.map(([year, entries]) => (
+                entries.map((text, i) => (
+                  <div key={`${year}-${i}`} className={`flex items-center gap-2 text-xs ${i === entries.length - 1 && year === timeline[0]?.[0] ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}>
+                    <span className="text-xs font-mono text-gray-400 dark:text-gray-500 w-10 shrink-0">{year}</span>
+                    <span>{text}</span>
+                  </div>
+                ))
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* ── Surface SVG ── */}
-        <div className="flex flex-col items-center">
+        <div className="flex flex-col items-center mb-5">
           <SurfaceDiagram toothNumber={toothNumber} selected={selectedSurface} onChange={setSurface} />
         </div>
 
@@ -438,26 +453,6 @@ export default function PerToothDiagnosisPanel({
           </div>
         </div>
 
-        {/* ── History ── */}
-        {timeline.length > 0 && (
-          <div className="bg-gray-50 dark:bg-gray-800/40 rounded-xl px-3 py-2.5">
-            <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">History</h4>
-            <div className="space-y-1">
-              {timeline.map(([year, entries]) => (
-                entries.map((text, i) => (
-                  <div key={`${year}-${i}`} className={`flex items-center gap-2 text-xs ${i === entries.length - 1 && year === timeline[0]?.[0] ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}>
-                    <span className="font-mono text-gray-400 dark:text-gray-500 w-10 shrink-0">{year}</span>
-                    <span>{text}</span>
-                  </div>
-                ))
-              ))}
-            </div>
-          </div>
-        )}
-        </div>
-
-        {/* ── Right column: treatment + notes + advanced ── */}
-        <div className="space-y-4">
         {/* ── Treatment ── */}
         <div>
           <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Treatment</label>
@@ -537,12 +532,11 @@ export default function PerToothDiagnosisPanel({
             </div>
           )}
         </div>
-        </div>
       </div>
     </>
   );
 
-  // Presentation (inline panel vs. bottom sheet) is owned by the visit page — this renders content only.
+  // Presentation is owned by the parent drawer — this panel always renders inline content only.
   return (
     <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
       {panelContent}
