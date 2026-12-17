@@ -13,6 +13,7 @@ import { apiFetch } from '@/lib/clientApi';
 import { fetchCached, invalidateFetchCache } from '@/lib/clientFetchCache';
 import { RATING_CATEGORIES } from '@/lib/constants';
 import { VISIT_MODES, deriveVisitMode, getVisitModeLabel } from '@/lib/visitModes';
+import { normalizeVisitLayout } from '@/lib/visitLayout';
 import PrescriptionPreview from '@/components/PrescriptionPreview';
 import CameraViewfinder from '@/components/CameraViewfinder';
 
@@ -271,7 +272,9 @@ function VisitPageInner() {
         if (ms) setMedicineSettings({ salts: ms.salts || {}, custom: ms.custom || [], usage: ms.usage || {}, templates: ms.templates || [] });
         if (ms?.usage) setMedicineUsage(ms.usage);
         if (ms?.templates) setMedicineTemplates(ms.templates);
-        if (data.settings?.visit_layout?.leftColumn) setVisitLayout(data.settings.visit_layout);
+        if (data.settings?.visit_layout) {
+          setVisitLayout(normalizeVisitLayout(data.settings.visit_layout, DEFAULT_VISIT_LAYOUT));
+        }
       })
       .catch(() => {});
   }, []);
@@ -1918,7 +1921,15 @@ function VisitPageInner() {
   const prescriptionProps = { rxTemplates, loadRxTemplate, deleteRxTemplate, showRxTemplateInput, setShowRxTemplateInput, form, setForm, rxTemplateName, setRxTemplateName, saveRxTemplate, saltSearch, setSaltSearch, filteredSalts, toggleSalt, addMedicine, removeMedicine, updateMedicine, FREQUENCY_OPTIONS, DURATION_OPTIONS, TIMING_OPTIONS, medicineUsage, medicineTemplates, loadMedicineTemplate, showMedicineTemplateInput, setShowMedicineTemplateInput, medicineTemplateName, setMedicineTemplateName, saveMedicineTemplate, savingMedicineTemplate };
   const adviceProps = { adviceOptions, form, setForm };
 
-  const layout = visitLayout || DEFAULT_VISIT_LAYOUT;
+  const layout = visitLayout
+    ? normalizeVisitLayout(visitLayout, DEFAULT_VISIT_LAYOUT)
+    : DEFAULT_VISIT_LAYOUT;
+  const leftSections = Array.isArray(layout?.leftColumn)
+    ? layout.leftColumn.filter(s => s && s.enabled)
+    : [];
+  const rightSections = Array.isArray(layout?.rightColumn)
+    ? layout.rightColumn.filter(s => s && (s.enabled || s.id === 'contextSidebar'))
+    : [];
 
   const SECTIONS = {
     chiefComplaint: () => patientProfile && (
@@ -2446,7 +2457,7 @@ function VisitPageInner() {
                 </div>
               )}
 
-              {layout.leftColumn.filter(s => s.enabled).map(section => (
+              {leftSections.map(section => (
                 <Fragment key={section.id}>
                   {SECTIONS[section.id]?.()}
                 </Fragment>
@@ -2455,7 +2466,7 @@ function VisitPageInner() {
 
             {/* ── Context Sidebar (Right) — lg:col-span-4, sticky ── */}
             <div className="lg:col-span-4 sticky top-20 self-start space-y-4">
-              {layout.rightColumn.filter(s => s.enabled || s.id === 'contextSidebar').map(section => (
+              {rightSections.map(section => (
                 <Fragment key={section.id}>
                   {SECTIONS[section.id]?.()}
                 </Fragment>

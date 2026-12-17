@@ -8,6 +8,7 @@ import { CATEGORIES, TREATMENTS, getTreatmentName } from '@/lib/treatments';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { DEFAULT_VISIT_LAYOUT, normalizeVisitLayout } from '@/lib/visitLayout';
 
 const MEDICINE_CATEGORIES = {
   antibiotics: { label: 'Antibiotics', salts: ['Amoxicillin', 'Amoxicillin + Clavulanic Acid', 'Azithromycin', 'Cefixime', 'Ceftriaxone Injection', 'Cefuroxime', 'Cephalexin', 'Ciprofloxacin', 'Clindamycin', 'Doxycycline', 'Erythromycin', 'Metronidazole', 'Penicillin V', 'Tetracycline', 'Mouthwash - Chlorhexidine', 'Mouthwash - Povidone Iodine'] },
@@ -34,26 +35,6 @@ const TABS = [
   { id: 'medicines', label: 'Medicines', icon: Pill },
   { id: 'visit_layout', label: 'Visit Layout', icon: LayoutPanelTop },
 ];
-
-const DEFAULT_VISIT_LAYOUT = {
-  leftColumn: [
-    { id: 'chiefComplaint', label: 'Chief Complaint', enabled: true },
-    { id: 'medicalHistory', label: 'Medical / Dental History', enabled: true },
-    { id: 'toothChart', label: 'Tooth Chart', enabled: true },
-    { id: 'perToothEditor', label: 'Per-Tooth Editor', enabled: true },
-    { id: 'findings', label: 'Findings', enabled: true },
-    { id: 'overallDiagnosis', label: 'Overall Diagnosis', enabled: true },
-    { id: 'treatmentPlan', label: 'Treatment Plan', enabled: true },
-    { id: 'examination', label: 'Examination', enabled: true },
-    { id: 'prescription', label: 'Prescription', enabled: true },
-    { id: 'advice', label: 'Advice', enabled: true },
-    { id: 'visitSummary', label: 'Visit Summary', enabled: true },
-  ],
-  rightColumn: [
-    { id: 'attachments', label: 'Attachments', enabled: true },
-    { id: 'contextSidebar', label: 'Context Sidebar', enabled: true },
-  ],
-};
 
 const DEFAULT_COLOR = '#0d1b2a';
 const DEFAULT_ACCENT = '#3a86c8';
@@ -89,7 +70,9 @@ export default function SettingsPage() {
           setSettings(prev => {
             const merged = { ...prev };
             for (const [key, value] of Object.entries(data.settings)) {
-              if (merged[key] && typeof merged[key] === 'object' && !Array.isArray(merged[key])) {
+              if (key === 'visit_layout') {
+                merged[key] = normalizeVisitLayout(value);
+              } else if (merged[key] && typeof merged[key] === 'object' && !Array.isArray(merged[key])) {
                 merged[key] = { ...merged[key], ...value };
               } else {
                 merged[key] = value;
@@ -384,28 +367,31 @@ export default function SettingsPage() {
       useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
       useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates })
     );
-    const layout = settings.visit_layout?.leftColumn ? settings.visit_layout : DEFAULT_VISIT_LAYOUT;
+    const layout = normalizeVisitLayout(settings.visit_layout);
 
     function handleDragEnd(column, event) {
       const { active, over } = event;
       if (!over || active.id === over.id) return;
-      const items = [...layout[column]];
-      const oldIdx = items.findIndex(i => i.id === active.id);
-      const newIdx = items.findIndex(i => i.id === over.id);
-      if (oldIdx === -1 || newIdx === -1) return;
-      const reordered = arrayMove(items, oldIdx, newIdx);
-      setSettings(prev => ({
-        ...prev,
-        visit_layout: { ...prev.visit_layout, [column]: reordered },
-      }));
+      setSettings(prev => {
+        const current = normalizeVisitLayout(prev.visit_layout);
+        const items = [...current[column]];
+        const oldIdx = items.findIndex(i => i.id === active.id);
+        const newIdx = items.findIndex(i => i.id === over.id);
+        if (oldIdx === -1 || newIdx === -1) return prev;
+        return {
+          ...prev,
+          visit_layout: { ...current, [column]: arrayMove(items, oldIdx, newIdx) },
+        };
+      });
     }
 
     function toggleItem(column, id) {
       setSettings(prev => {
-        const items = (prev.visit_layout?.[column] || DEFAULT_VISIT_LAYOUT[column]).map(i =>
+        const current = normalizeVisitLayout(prev.visit_layout);
+        const items = current[column].map(i =>
           i.id === id ? { ...i, enabled: !i.enabled } : i
         );
-        return { ...prev, visit_layout: { ...prev.visit_layout, [column]: items } };
+        return { ...prev, visit_layout: { ...current, [column]: items } };
       });
     }
 
