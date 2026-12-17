@@ -2310,7 +2310,7 @@ function VisitPageInner() {
               </span>
             )}
             <button type="button"
-              onClick={() => setShowPreview(s => { const next = !s; setSidebarCollapsed(next); return next; })}
+              onClick={() => { const next = !showPreview; setShowPreview(next); setSidebarCollapsed(next); }}
               className={`px-3 py-1.5 md:px-4 md:py-2 text-[11px] md:text-xs font-medium rounded-xl border transition-all active:scale-95 flex items-center gap-1 ${
                 showPreview
                   ? 'bg-blue-500 text-white border-blue-500 hover:bg-blue-600 shadow-sm'
@@ -2489,7 +2489,7 @@ function VisitPageInner() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => setShowPreview(s => { const next = !s; setSidebarCollapsed(next); return next; })}
+                onClick={() => { const next = !showPreview; setShowPreview(next); setSidebarCollapsed(next); }}
                 className={`p-2.5 rounded-xl border transition-all active:scale-95 flex items-center justify-center ${
                   showPreview
                     ? 'bg-blue-500 border-blue-500 text-white shadow-sm'
