@@ -106,3 +106,21 @@ Scope (static code inspection, no runtime click-through): `src/app/dashboard/lay
 - Item 8: rename/clarify "Schedule" (currently clinic closure management).
 - Item 9: rename "Extractions" (AI prescription extraction review) to avoid dental-term collision.
 - Items 10-12: diagnosis duplication, visit summary duplication/placement, doctor-review concept.
+
+## Re-baseline (after Phases A/B/C + restored items 1-5)
+
+Branch `feat/ui-ux-doctor-first-clinical-loop` was synced with `main` (layout-nav bug fixes) and the stashed items 1-5 were restored. The earlier audit above is historical; this section is the current source of truth.
+
+Already addressed (do not redo):
+- Items 1-3: unified appointment click flow + clinical handoff modal; doctor-first dashboard header/day view/next-patient card; attention fetch decoupled from overview.
+- Item 5: `New Visit` nav label + mode-aware visit title (`Edit Visit` / `Patient Visit` / `New Walk-in Visit`).
+- Phase A: visible clinical notes editor, provisional diagnosis chips, single per-tooth editor, one save surface, session-scoped drafts.
+- Phase C: clinical label normalization on patient profile, tooth-drawer keyboard/scroll handling, load-error message + retry.
+
+Still open (in proposed execution order):
+1. **Item 4 remainder (next slice):** `ContextSidebar` still mixes the projected bill/payment block with clinical context (alerts, recent visits, medical history, follow-up). Extract billing/payment into `src/components/visit/BillingPanel.js` and collapse it by default for appointment-linked visits; keep clinical context first. No schema/API changes.
+2. **Items 10-12:** per-tooth chart is the de-facto clinical source of truth, but “Overall Diagnosis” and “Treatment Plan” remain independent free-text inputs; visit summary is duplicated/collapsed. Plan: derive a read-only summary from per-tooth data with an explicit override input; keep existing fields for backward compatibility.
+3. **Item 6:** post-save “Patient Review” star block still interrupts clinical closure in `src/app/dashboard/visit/page.js` (~lines 1737-1787). Remove from result screen; keep on patient profile only (or drop entirely).
+4. **Items 8/9/7 (low-risk IA):** nav labels `Schedule` (actually clinic closure management) and `Extractions` (actually AI prescription-extraction review) are still ambiguous; group nav into Clinical / Operations / System.
+
+Verification after each slice: ESLint on touched files, full `vitest run`, `next build`, then a doctor-path smoke check (queue → start visit → chart → save).
