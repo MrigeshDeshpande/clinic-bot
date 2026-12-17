@@ -22,7 +22,7 @@ const NAV_GROUPS = [
       { href: '/dashboard/appointments', label: 'Appointments', icon: CalendarDays },
       { href: '/dashboard/patients', label: 'Patients', icon: Users },
       { href: '/dashboard/stats', label: 'Statistics', icon: BarChart3 },
-      { href: '/dashboard/visit', label: 'Log Visit', icon: PenSquare },
+      { href: '/dashboard/visit', label: 'New Visit', icon: PenSquare },
     ],
   },
   {

@@ -1,12 +1,50 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { X, ExternalLink, IndianRupee, Ban } from 'lucide-react';
+import { X, Stethoscope, IndianRupee, Ban, UserRound, AlertTriangle, Clock, Wallet } from 'lucide-react';
+
+function formatDate(d) {
+  if (!d) return '';
+  const dateStr = typeof d === 'string' ? d.slice(0, 10) : String(d).slice(0, 10);
+  const dt = new Date(dateStr + 'T00:00:00');
+  if (Number.isNaN(dt.getTime())) return dateStr;
+  return dt.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 export default function AppointmentDetailsModal({ appointment, onClose, onQuickCheckout, showToast }) {
   const router = useRouter();
   const [cancelling, setCancelling] = useState(false);
+  const [context, setContext] = useState({ loading: !!appointment?.patient_id, patient: null, lastVisit: null, outstanding: 0 });
+
+  useEffect(() => {
+    if (!appointment?.patient_id) {
+      setContext({ loading: false, patient: null, lastVisit: null, outstanding: 0 });
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/dashboard/patients/${appointment.patient_id}`, { cache: 'no-store' });
+        const data = await res.json();
+        if (cancelled) return;
+        const patient = data?.patient || null;
+        const visits = Array.isArray(data?.visits) ? data.visits : [];
+        const lastVisit = visits.find(v => v.status === 'completed') || visits[0] || null;
+        const outstanding = visits
+          .filter(v => v.status === 'completed')
+          .reduce((sum, v) => {
+            const total = Number(v.consultation_fee || 0) + Number(v.treatment_charges || 0) + Number(v.medicine_charges || 0);
+            const paid = Number(v.paid_amount || 0);
+            return sum + Math.max(0, total - paid);
+          }, 0);
+        setContext({ loading: false, patient, lastVisit, outstanding });
+      } catch {
+        if (!cancelled) setContext({ loading: false, patient: null, lastVisit: null, outstanding: 0 });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [appointment?.patient_id]);
 
   async function handleCancel() {
     if (!confirm('Cancel this appointment?')) return;
@@ -43,6 +81,14 @@ export default function AppointmentDetailsModal({ appointment, onClose, onQuickC
     called: 'text-blue-600 dark:text-blue-400',
   }[appointment.arrival_status] || 'text-gray-500 dark:text-gray-400';
 
+  const isConfirmed = appointment.status === 'confirmed';
+  const isCompleted = appointment.status === 'completed';
+  const allergies = context.patient?.allergies?.trim();
+  const chronic = context.patient?.chronic_conditions?.trim();
+  const meds = context.patient?.medications?.trim();
+  const hasAlerts = Boolean(allergies || chronic || meds);
+  const lastVisit = context.lastVisit;
+
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center animate-backdrop-in">
       <div className="absolute inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
@@ -68,10 +114,14 @@ export default function AppointmentDetailsModal({ appointment, onClose, onQuickC
 
         <div className="px-5 py-4 space-y-3">
           <div className="flex items-center gap-2">
-            <span className={`w-2 h-2 rounded-full ${appointment.status === 'confirmed' ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+            <span className={`w-2 h-2 rounded-full ${isConfirmed ? 'bg-emerald-500' : isCompleted ? 'bg-green-500' : 'bg-gray-400'}`} />
             <span className="text-sm text-gray-700 dark:text-gray-300 capitalize">{appointment.status}</span>
-            <span className="text-gray-300 dark:text-gray-600">·</span>
-            <span className={`text-sm ${arrivalColor}`}>{arrivalLabel}</span>
+            {isConfirmed && (
+              <>
+                <span className="text-gray-300 dark:text-gray-600">·</span>
+                <span className={`text-sm ${arrivalColor}`}>{arrivalLabel}</span>
+              </>
+            )}
           </div>
 
           {appointment.date && (
@@ -79,22 +129,74 @@ export default function AppointmentDetailsModal({ appointment, onClose, onQuickC
               {new Date(appointment.date + 'T' + (appointment.time || '00:00')).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}
             </p>
           )}
+
+          {context.loading && appointment.patient_id && (
+            <p className="text-xs text-gray-400 dark:text-gray-500">Loading patient context…</p>
+          )}
+
+          {hasAlerts && (
+            <div className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-3 space-y-1.5">
+              <div className="flex items-center gap-1.5 text-amber-700 dark:text-amber-300">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span className="text-xs font-semibold">Clinical alerts</span>
+              </div>
+              {allergies && <p className="text-xs text-amber-800 dark:text-amber-200"><span className="font-medium">Allergies:</span> {allergies}</p>}
+              {chronic && <p className="text-xs text-amber-800 dark:text-amber-200"><span className="font-medium">Conditions:</span> {chronic}</p>}
+              {meds && <p className="text-xs text-amber-800 dark:text-amber-200"><span className="font-medium">Meds:</span> {meds}</p>}
+            </div>
+          )}
+
+          {lastVisit && (
+            <div className="rounded-xl border border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 p-3 space-y-1">
+              <div className="flex items-center gap-1.5 text-gray-600 dark:text-gray-300">
+                <Clock className="w-3.5 h-3.5" />
+                <span className="text-xs font-semibold">Last visit</span>
+                <span className="text-[11px] text-gray-400 dark:text-gray-500 ml-auto">{formatDate(lastVisit.date)}</span>
+              </div>
+              {lastVisit.treatment && <p className="text-xs text-gray-700 dark:text-gray-300"><span className="font-medium">Treatment:</span> {lastVisit.treatment}</p>}
+              {(lastVisit.chief_complaint || lastVisit.diagnosis) && (
+                <p className="text-xs text-gray-600 dark:text-gray-400 line-clamp-2">
+                  <span className="font-medium">{lastVisit.chief_complaint ? 'Complaint:' : 'Diagnosis:'}</span> {lastVisit.chief_complaint || lastVisit.diagnosis}
+                </p>
+              )}
+            </div>
+          )}
+
+          {context.outstanding > 0 && (
+            <div className="flex items-center justify-between rounded-xl border border-red-100 dark:border-red-900/40 bg-red-50/70 dark:bg-red-900/10 px-3 py-2">
+              <div className="flex items-center gap-1.5 text-red-700 dark:text-red-300">
+                <Wallet className="w-3.5 h-3.5" />
+                <span className="text-xs font-medium">Outstanding balance</span>
+              </div>
+              <span className="text-sm font-semibold text-red-700 dark:text-red-300">₹{context.outstanding.toLocaleString('en-IN')}</span>
+            </div>
+          )}
         </div>
 
         <div className="px-5 pb-5 space-y-2">
-          {appointment.status === 'confirmed' && (
+          {isConfirmed && (
             <>
               <button
                 onClick={() => { router.push(`/dashboard/visit?appointmentId=${appointment.id}&mode=completeAppointment`); }}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-[0.98]"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-[0.98]"
               >
-                <ExternalLink className="w-4 h-4" />
-                Edit Visit
+                <Stethoscope className="w-4 h-4" />
+                Start Visit
               </button>
+
+              {appointment.patient_id && (
+                <button
+                  onClick={() => { router.push(`/dashboard/patients/${appointment.patient_id}`); }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-[0.98]"
+                >
+                  <UserRound className="w-4 h-4" />
+                  Open Patient Chart
+                </button>
+              )}
 
               <button
                 onClick={() => { onQuickCheckout?.(appointment); }}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-[0.98]"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-[0.98]"
               >
                 <IndianRupee className="w-4 h-4" />
                 Quick Checkout
@@ -111,8 +213,40 @@ export default function AppointmentDetailsModal({ appointment, onClose, onQuickC
             </>
           )}
 
-          {appointment.status !== 'confirmed' && (
-            <p className="text-center text-sm text-gray-400 dark:text-gray-500 py-2">This appointment is {appointment.status}</p>
+          {isCompleted && (
+            <>
+              <button
+                onClick={() => { router.push(`/dashboard/visit?appointmentId=${appointment.id}&mode=editCompletedVisit`); }}
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-[0.98]"
+              >
+                <Stethoscope className="w-4 h-4" />
+                Open Visit Record
+              </button>
+              {appointment.patient_id && (
+                <button
+                  onClick={() => { router.push(`/dashboard/patients/${appointment.patient_id}`); }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-[0.98]"
+                >
+                  <UserRound className="w-4 h-4" />
+                  Open Patient Chart
+                </button>
+              )}
+            </>
+          )}
+
+          {!isConfirmed && !isCompleted && (
+            <>
+              {appointment.patient_id && (
+                <button
+                  onClick={() => { router.push(`/dashboard/patients/${appointment.patient_id}`); }}
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-700 transition-all active:scale-[0.98]"
+                >
+                  <UserRound className="w-4 h-4" />
+                  Open Patient Chart
+                </button>
+              )}
+              <p className="text-center text-sm text-gray-400 dark:text-gray-500 py-2">This appointment is {appointment.status}</p>
+            </>
           )}
         </div>
         </div>

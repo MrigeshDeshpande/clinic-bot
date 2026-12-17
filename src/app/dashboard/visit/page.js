@@ -82,7 +82,7 @@ const TREATMENT_STEP = 50;
 const DEFAULT_VISIT_LAYOUT = {
   leftColumn: [
     { id: 'chiefComplaint', label: 'Chief Complaint', enabled: true },
-    { id: 'medicalHistory', label: 'Medical / Dental History', enabled: true },
+    { id: 'medicalHistory', label: 'Medical / Dental History', enabled: false },
     { id: 'toothChart', label: 'Tooth Chart', enabled: true },
     { id: 'findings', label: 'Findings', enabled: true },
     { id: 'overallDiagnosis', label: 'Overall Diagnosis', enabled: true },
@@ -1805,7 +1805,7 @@ function VisitPageInner() {
                   Back to Dashboard
                 </button>
                 <button onClick={resetForm} className="px-6 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-95">
-                  Log Another Visit
+                  New Walk-in Visit
                 </button>
               </>
             )}
@@ -2314,7 +2314,13 @@ function VisitPageInner() {
             <div className="p-2 md:p-3 rounded-xl md:rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50 shrink-0">
               <Stethoscope className="w-5 h-5 md:w-6 md:h-6 text-white" />
             </div>
-            <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Log Visit</h1>
+            <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+              {visitMode === VISIT_MODES.EDIT_COMPLETED_VISIT
+                ? 'Edit Visit'
+                : appointmentId
+                  ? 'Patient Visit'
+                  : 'New Walk-in Visit'}
+            </h1>
           </div>
           <div className="flex items-center gap-2 md:gap-3 justify-end">
             {formDirty && (
@@ -2437,19 +2443,23 @@ function VisitPageInner() {
                       <Pencil className="w-3.5 h-3.5 shrink-0" />
                       <span>Edit Profile</span>
                     </button>
-                    <button type="button" onClick={() => setShowWalkInDrawer(true)}
-                      className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/30 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all active:scale-95 w-full sm:w-auto">
-                      <Plus className="w-3.5 h-3.5 shrink-0" />
-                      <span>New Walk-in</span>
-                    </button>
-                    <button type="button" onClick={() => {
-                      setShowPatientSearch(s => !s);
-                      if (!showPatientSearch) setForm(f => ({ ...f, patientName: '' }));
-                    }}
-                      className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-violet-100 dark:border-violet-900/30 bg-violet-50/30 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-all active:scale-95 w-full sm:w-auto">
-                      <Search className="w-3.5 h-3.5 shrink-0" />
-                      <span>{showPatientSearch ? 'Cancel Search' : 'Change Patient'}</span>
-                    </button>
+                    {!appointmentId && (
+                      <>
+                        <button type="button" onClick={() => setShowWalkInDrawer(true)}
+                          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/30 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all active:scale-95 w-full sm:w-auto">
+                          <Plus className="w-3.5 h-3.5 shrink-0" />
+                          <span>New Walk-in</span>
+                        </button>
+                        <button type="button" onClick={() => {
+                          setShowPatientSearch(s => !s);
+                          if (!showPatientSearch) setForm(f => ({ ...f, patientName: '' }));
+                        }}
+                          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-violet-100 dark:border-violet-900/30 bg-violet-50/30 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-all active:scale-95 w-full sm:w-auto">
+                          <Search className="w-3.5 h-3.5 shrink-0" />
+                          <span>{showPatientSearch ? 'Cancel Search' : 'Change Patient'}</span>
+                        </button>
+                      </>
+                    )}
                   </div>
                   {showPatientSearch && (
                     <div className="mt-3 relative">

@@ -3,7 +3,7 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DollarSign, CalendarDays, Clock, XCircle, Plus, Users, LayoutGrid, Columns3, ChevronUp, ChevronDown, Search, CheckCircle2, X, Zap } from 'lucide-react';
+import { DollarSign, CalendarDays, Clock, XCircle, Plus, Users, LayoutGrid, Columns3, ChevronUp, ChevronDown, Search, CheckCircle2, X, Zap, Stethoscope, UserRound } from 'lucide-react';
 import Calendar from '@/components/Calendar';
 import WeekView from '@/components/WeekView';
 import DayTimeline from '@/components/DayTimeline';
@@ -471,7 +471,7 @@ function QuickBookForm({ date, time, onClose, onBooked }) {
   );
 }
 
-function SlotGrid({ selectedDate, appointments, datesData, slotDefinitions, onBookSlotRef }) {
+function SlotGrid({ selectedDate, appointments, datesData, slotDefinitions, onBookSlotRef, onSelectAppointment }) {
   const router = useRouter();
   const [afternoonCollapsed, setAfternoonCollapsed] = useState(false);
   const dateInfo = datesData?.[selectedDate];
@@ -571,8 +571,9 @@ function SlotGrid({ selectedDate, appointments, datesData, slotDefinitions, onBo
                           : 'bg-green-50/60 dark:bg-green-900/20 border-green-200 dark:border-green-800 hover:border-green-400 dark:hover:border-green-600 hover:bg-green-50 dark:hover:bg-green-900/30 hover:shadow-sm active:scale-95'
                   }`}
                   onClick={() => {
-                    if (isBooked && bookedAppt?.patient_id) {
-                      router.push(`/dashboard/patients/${bookedAppt.patient_id}`);
+                    if (isBooked) {
+                      if (onSelectAppointment) onSelectAppointment(bookedAppt);
+                      else if (bookedAppt?.patient_id) router.push(`/dashboard/patients/${bookedAppt.patient_id}`);
                     } else if (showBook) {
                       onBookSlotRef?.current?.(slotTime);
                     }
@@ -838,6 +839,12 @@ export default function DashboardPage() {
   const appointments = data?.appointments || [];
   const confirmed = appointments.filter(a => a.status === 'confirmed');
   const nextAppointment = [...confirmed].sort((a, b) => (a.time || '').localeCompare(b.time || ''))[0] || null;
+  const nextActionable = [...confirmed].sort((a, b) => {
+    const rank = (x) => (x.arrival_status === 'called' ? 0 : x.arrival_status === 'arrived' ? 1 : 2);
+    const r = rank(a) - rank(b);
+    if (r !== 0) return r;
+    return (a.time || '99:99').localeCompare(b.time || '99:99');
+  })[0] || null;
   const completed = appointments.filter(a => a.status === 'completed');
   const todayRevenue = completed.reduce((sum, a) => sum + Number(a.consultation_fee || 0) + Number(a.treatment_charges || 0) + Number(a.medicine_charges || 0), 0);
   const todayCollected = completed.reduce((sum, a) => sum + Number(a.paid_amount || 0), 0);
@@ -952,6 +959,46 @@ export default function DashboardPage() {
         <AttentionPanel data={attentionData} />
       )}
 
+      {!loading && nextActionable && (
+        <div className="mb-6 bg-white dark:bg-gray-900 rounded-2xl border border-emerald-200/70 dark:border-emerald-800/50 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center shrink-0">
+              <Stethoscope className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">Next patient</p>
+              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                {nextActionable.patient_name || 'Patient'}
+                <span className="ml-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+                  {nextActionable.time ? nextActionable.time.slice(0, 5) : 'Walk-in'}{nextActionable.treatment ? ` · ${nextActionable.treatment}` : ''}
+                </span>
+              </p>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+                {nextActionable.arrival_status === 'called' ? 'In session' : nextActionable.arrival_status === 'arrived' ? 'Waiting / arrived' : 'Scheduled'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 sm:shrink-0">
+            {nextActionable.patient_id && (
+              <button
+                onClick={() => router.push(`/dashboard/patients/${nextActionable.patient_id}`)}
+                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              >
+                <UserRound className="w-3.5 h-3.5" />
+                Chart
+              </button>
+            )}
+            <button
+              onClick={() => router.push(`/dashboard/visit?appointmentId=${nextActionable.id}&mode=completeAppointment`)}
+              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
+            >
+              <Stethoscope className="w-3.5 h-3.5" />
+              Start Visit
+            </button>
+          </div>
+        </div>
+      )}
+
       {loading ? (
         <div className="space-y-6 animate-pulse">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -1009,6 +1056,7 @@ export default function DashboardPage() {
           datesData={datesData}
           slotDefinitions={slotDefinitions}
           onBookSlotRef={bookSlotRef}
+          onSelectAppointment={handleAppointmentSelect}
         />
       </div>
       ) : viewMode === 'week' ? (
@@ -1246,7 +1294,7 @@ export default function DashboardPage() {
         <AppointmentDetailsModal
           appointment={selectedAppointment}
           onClose={() => setSelectedAppointment(null)}
-          onQuickCheckout={(appt) => { setShowQuickCheckout(appt); }}
+          onQuickCheckout={(appt) => { setSelectedAppointment(null); setShowQuickCheckout(appt); }}
           showToast={showToast}
         />
       )}
