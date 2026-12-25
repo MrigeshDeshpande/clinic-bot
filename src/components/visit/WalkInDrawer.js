@@ -88,9 +88,9 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 animate-backdrop-in">
       <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
       <div className="relative w-full max-w-2xl max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col animate-scale-in" onClick={e => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 shrink-0">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-100 dark:border-gray-800 shrink-0">
           <div>
-            <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">New Walk-in</h2>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">New Walk-in</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Select an existing patient or register a new one</p>
           </div>
           <button type="button" onClick={onClose}
@@ -99,7 +99,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
           </button>
         </div>
 
-        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 space-y-3.5 overflow-y-auto flex-1">
           {/* Search existing */}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />

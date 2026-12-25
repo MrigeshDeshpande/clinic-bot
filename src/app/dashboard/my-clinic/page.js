@@ -236,40 +236,40 @@ export default function MyClinicPage() {
   const sortedCategories = Object.entries(categoryTotals).sort((a, b) => b[1] - a[1]);
 
   return (
-    <div className="animate-fade-in space-y-6 pb-10">
+    <div className="animate-fade-in space-y-4 sm:space-y-6 pb-10">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-gray-200 dark:border-gray-800 pb-3.5 sm:pb-5">
         <div>
-          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">My Clinic</h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+          <h1 className="text-base sm:text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">My Clinic</h1>
+          <p className="text-[11px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5">
             Collections, daily/monthly expenses &amp; inventory management
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => { setExpenseForm(f => ({ ...f, expense_date: selectedDate })); setShowExpenseModal(true); }}
-            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-xs font-semibold transition-colors cursor-pointer"
+            className="h-8 sm:h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
+            <Plus className="w-3.5 h-3.5 shrink-0" />
             Add Expense
           </button>
           <button
             type="button"
             onClick={() => setShowInventoryModal(true)}
-            className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-semibold transition-colors cursor-pointer"
+            className="h-8 sm:h-9 px-3 inline-flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
           >
-            <Plus className="w-3.5 h-3.5" />
-            Add Stock Item
+            <Plus className="w-3.5 h-3.5 shrink-0" />
+            Add Stock
           </button>
         </div>
       </div>
 
       {/* Segmented Tabs */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1 grid grid-cols-2 lg:flex items-stretch lg:items-center gap-1">
         {[
-          { id: 'cashflow', label: 'Cashflow & Collections', icon: IndianRupee },
-          { id: 'expenses', label: 'Expenses Log', icon: Receipt, count: data.expenses.length },
+          { id: 'cashflow', label: 'Cashflow', icon: IndianRupee },
+          { id: 'expenses', label: 'Expenses', icon: Receipt, count: data.expenses.length },
           { id: 'inventory', label: 'Inventory', icon: Package, count: lowStockCount > 0 ? `${lowStockCount} low` : data.inventory.length },
           { id: 'lab', label: 'Lab & Crowns', icon: FlaskConical, count: labAlertCount > 0 ? `${labAlertCount} due` : undefined },
         ].map(tab => {
@@ -280,14 +280,14 @@ export default function MyClinicPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer min-w-0 ${
                 isActive
                   ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
                   : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
               }`}
             >
-              <Icon className="w-3.5 h-3.5" />
-              <span>{tab.label}</span>
+              <Icon className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{tab.label}</span>
               {tab.count !== undefined && (
                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
                   (tab.id === 'inventory' && lowStockCount > 0) || (tab.id === 'lab' && labAlertCount > 0)
@@ -343,50 +343,50 @@ export default function MyClinicPage() {
 
       {/* ── TAB 1: CASHFLOW & COLLECTIONS ── */}
       {activeTab === 'cashflow' && (
-        <div className="space-y-5">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Collected ({period === 'day' ? 'Day' : period === 'month' ? 'Month' : 'All'})</p>
-              <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3 sm:p-4">
+              <p className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400">Collected ({period === 'day' ? 'Day' : period === 'month' ? 'Month' : 'All'})</p>
+              <p className="text-base sm:text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1">
                 ₹{data.summary.collected.toLocaleString('en-IN')}
               </p>
-              <p className="text-[11px] text-gray-400 mt-1">Total all-time: ₹{data.summary.allCollected.toLocaleString('en-IN')}</p>
+              <p className="text-[10px] sm:text-[11px] text-gray-400 mt-1 truncate">All-time: ₹{data.summary.allCollected.toLocaleString('en-IN')}</p>
             </div>
 
             <Link
               href="/dashboard/due-reminders"
-              className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4 hover:border-amber-300 dark:hover:border-amber-700 transition-colors block"
+              className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3 sm:p-4 hover:border-amber-300 dark:hover:border-amber-700 transition-colors block"
             >
               <div className="flex items-center justify-between">
-                <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Remaining Dues</p>
-                <ArrowRight className="w-3.5 h-3.5 text-gray-400" />
+                <p className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400">Remaining Dues</p>
+                <ArrowRight className="w-3.5 h-3.5 text-gray-400 shrink-0" />
               </div>
-              <p className="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
+              <p className="text-base sm:text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1">
                 ₹{data.summary.allRemaining.toLocaleString('en-IN')}
               </p>
-              <p className="text-[11px] text-blue-600 dark:text-blue-400 mt-1">Open Due Reminders →</p>
+              <p className="text-[10px] sm:text-[11px] text-blue-600 dark:text-blue-400 mt-1">Due Reminders →</p>
             </Link>
 
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Expenses ({period === 'day' ? 'Day' : period === 'month' ? 'Month' : 'All'})</p>
-              <p className="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3 sm:p-4">
+              <p className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400">Expenses ({period === 'day' ? 'Day' : period === 'month' ? 'Month' : 'All'})</p>
+              <p className="text-base sm:text-2xl font-bold text-red-600 dark:text-red-400 mt-1">
                 ₹{data.summary.expenses.toLocaleString('en-IN')}
               </p>
-              <p className="text-[11px] text-gray-400 mt-1">{data.expenses.length} entries</p>
+              <p className="text-[10px] sm:text-[11px] text-gray-400 mt-1">{data.expenses.length} entries</p>
             </div>
 
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-4">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400">Net Cashflow</p>
-              <p className={`text-2xl font-bold mt-1 ${data.summary.netCashflow >= 0 ? 'text-gray-900 dark:text-gray-100' : 'text-red-600 dark:text-red-400'}`}>
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3 sm:p-4">
+              <p className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400">Net Cashflow</p>
+              <p className={`text-base sm:text-2xl font-bold mt-1 ${data.summary.netCashflow >= 0 ? 'text-gray-900 dark:text-gray-100' : 'text-red-600 dark:text-red-400'}`}>
                 ₹{data.summary.netCashflow.toLocaleString('en-IN')}
               </p>
-              <p className="text-[11px] text-gray-400 mt-1">Collected minus expenses</p>
+              <p className="text-[10px] sm:text-[11px] text-gray-400 mt-1 truncate">Collected − expenses</p>
             </div>
           </div>
 
           {/* Patient Collections + Expense Breakdown */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 sm:p-5">
               <div className="flex items-center justify-between mb-3">
                 <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Patient Collections</h2>
                 <span className="text-xs text-gray-400">{(data.collections || []).length} payments</span>
@@ -432,7 +432,7 @@ export default function MyClinicPage() {
               )}
             </div>
 
-            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-3.5 sm:p-5">
               <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">Expense Breakdown</h2>
               {sortedCategories.length === 0 ? (
                 <p className="text-xs text-gray-400 py-4">No expenses logged for this period.</p>
@@ -481,7 +481,7 @@ export default function MyClinicPage() {
           ) : (
             <div className="divide-y divide-gray-100 dark:divide-gray-800">
               {data.expenses.map(exp => (
-                <div key={exp.id} className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                <div key={exp.id} className="px-3.5 py-3 sm:px-5 sm:py-3.5 flex items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{exp.category}</span>
@@ -561,7 +561,7 @@ export default function MyClinicPage() {
                 {filteredInventory.map(item => {
                   const isLow = Number(item.quantity) <= Number(item.min_stock);
                   return (
-                    <div key={item.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
+                    <div key={item.id} className="px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 hover:bg-gray-50 dark:hover:bg-gray-800/40 transition-colors">
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">{item.name}</span>
@@ -626,14 +626,14 @@ export default function MyClinicPage() {
       {showExpenseModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowExpenseModal(false)} />
-          <div className="relative w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+          <div className="relative w-full max-w-lg max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Log Clinic Expense</h3>
               <button type="button" onClick={() => setShowExpenseModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleAddExpense} className="p-5 space-y-3">
+            <form onSubmit={handleAddExpense} className="p-4 sm:p-5 space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Date *</label>
@@ -718,14 +718,14 @@ export default function MyClinicPage() {
       {showInventoryModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowInventoryModal(false)} />
-          <div className="relative w-full max-w-lg bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden" onClick={e => e.stopPropagation()}>
-            <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
+          <div className="relative w-full max-w-lg max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <div className="px-4 sm:px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
               <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Add Inventory Item</h3>
               <button type="button" onClick={() => setShowInventoryModal(false)} className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <form onSubmit={handleAddInventory} className="p-5 space-y-3">
+            <form onSubmit={handleAddInventory} className="p-4 sm:p-5 space-y-3">
               <div>
                 <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Item Name *</label>
                 <input

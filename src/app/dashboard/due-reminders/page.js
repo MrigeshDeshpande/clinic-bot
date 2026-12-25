@@ -89,10 +89,10 @@ export default function DueRemindersPage() {
   return (
     <div className="animate-fade-in max-w-4xl mx-auto">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Due Reminders</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+          <h1 className="text-base sm:text-xl font-bold text-gray-900 dark:text-gray-100">Due Reminders</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
             Send payment reminders to patients with outstanding dues
           </p>
         </div>
@@ -100,7 +100,7 @@ export default function DueRemindersPage() {
           <button
             onClick={fetchData}
             disabled={loading}
-            className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            className="h-9 w-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 shrink-0 cursor-pointer"
             title="Refresh"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
@@ -108,12 +108,12 @@ export default function DueRemindersPage() {
           <button
             onClick={() => sendReminders()}
             disabled={sending || queue.length === 0}
-            className="flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all disabled:opacity-50 w-full sm:w-auto shrink-0"
+            className="flex-1 sm:flex-none h-9 flex items-center justify-center gap-1.5 px-3.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold rounded-lg hover:bg-gray-800 dark:hover:bg-gray-100 transition-all disabled:opacity-50 shrink-0 cursor-pointer"
           >
             {sending ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
             ) : (
-              <Bell className="w-4 h-4" />
+              <Bell className="w-3.5 h-3.5" />
             )}
             {sending ? 'Sending...' : `Send to All (${queue.length})`}
           </button>
@@ -150,15 +150,15 @@ export default function DueRemindersPage() {
 
       {/* Quick Stats */}
       {queue.length > 0 && (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+        <div className="grid grid-cols-3 gap-2 sm:gap-4 mb-4 sm:mb-6">
           {[
-            { label: 'Patients with Dues', value: queue.length, cardCls: 'bg-orange-50 dark:bg-orange-900/20 border-orange-100 dark:border-orange-800', valCls: 'text-orange-700 dark:text-orange-400' },
-            { label: 'Total Outstanding', value: `₹${queue.reduce((s, q) => s + Number(q.due), 0).toLocaleString('en-IN')}`, cardCls: 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800', valCls: 'text-red-700 dark:text-red-400' },
-            { label: 'Total Triggers', value: logs.length, cardCls: 'bg-gray-50 dark:bg-gray-900/20 border-gray-100 dark:border-gray-800', valCls: 'text-gray-900 dark:text-gray-100' },
+            { label: 'With Dues', value: queue.length, cardCls: 'bg-orange-50 dark:bg-orange-900/20 border-orange-100 dark:border-orange-800', valCls: 'text-orange-700 dark:text-orange-400' },
+            { label: 'Outstanding', value: `₹${queue.reduce((s, q) => s + Number(q.due), 0).toLocaleString('en-IN')}`, cardCls: 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800', valCls: 'text-red-700 dark:text-red-400' },
+            { label: 'Triggers', value: logs.length, cardCls: 'bg-gray-50 dark:bg-gray-900/20 border-gray-100 dark:border-gray-800', valCls: 'text-gray-900 dark:text-gray-100' },
           ].map(s => (
-            <div key={s.label} className={`${s.cardCls} border rounded-xl p-4`}>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{s.label}</p>
-              <p className={`text-3xl font-bold leading-tight ${s.valCls}`}>
+            <div key={s.label} className={`${s.cardCls} border rounded-xl p-2.5 sm:p-4`}>
+              <p className="text-[11px] sm:text-xs font-medium text-gray-500 dark:text-gray-400 truncate">{s.label}</p>
+              <p className={`text-base sm:text-2xl font-bold leading-tight mt-0.5 truncate ${s.valCls}`}>
                 {s.value}
               </p>
             </div>
@@ -167,7 +167,7 @@ export default function DueRemindersPage() {
       )}
 
       {/* Segmented Tabs */}
-      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex items-center gap-1.5 max-w-md mb-6">
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1 grid grid-cols-2 gap-1 w-full sm:max-w-md mb-4 sm:mb-6">
         {[
           { id: 'queue', label: 'Pending Dues', count: queue.length },
           { id: 'history', label: 'Trigger History', count: logs.length },
@@ -178,7 +178,7 @@ export default function DueRemindersPage() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center justify-center gap-1.5 px-2.5 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer ${
                 isActive
                   ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
                   : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
@@ -200,8 +200,8 @@ export default function DueRemindersPage() {
       {/* Queue Table */}
       {activeTab === 'queue' && (
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm mb-6">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-          <h2 className="text-base font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
+        <div className="flex items-center justify-between px-3.5 sm:px-5 py-3 sm:py-4 border-b border-gray-100 dark:border-gray-800">
+          <h2 className="text-sm sm:text-base font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
             <User className="w-4 h-4 text-gray-400" />
             Patients with Dues
             {queue.length > 0 && (
@@ -228,23 +228,23 @@ export default function DueRemindersPage() {
         ) : (
           <div className="divide-y divide-gray-50 dark:divide-gray-800">
             {queue.map(appt => (
-              <div key={appt.id} className="flex items-center justify-between px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
+              <div key={appt.id} className="flex items-center justify-between px-3.5 sm:px-5 py-3 sm:py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors gap-2">
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                  <p className="text-xs sm:text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
                     {appt.patientName || 'Unknown'}
                   </p>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                  <p className="text-[11px] sm:text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                     {formatDate(appt.date)} {appt.time ? `at ${appt.time.slice(0, 5)}` : ''}
                   </p>
                 </div>
-                <div className="flex items-center gap-4 shrink-0 ml-4">
-                  <span className="text-sm font-semibold text-red-600 dark:text-red-400">
+                <div className="flex items-center gap-2.5 sm:gap-4 shrink-0">
+                  <span className="text-xs sm:text-sm font-semibold text-red-600 dark:text-red-400">
                     ₹{Number(appt.due).toLocaleString('en-IN')}
                   </span>
                   <button
                     onClick={() => sendReminders(appt.id)}
                     disabled={sendingIds.has(appt.id) || !appt.waId}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                     title={!appt.waId ? 'No WhatsApp number on file' : 'Send reminder'}
                   >
                     {sendingIds.has(appt.id) ? (
@@ -265,8 +265,8 @@ export default function DueRemindersPage() {
       {/* History Table */}
       {activeTab === 'history' && (
       <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
-          <h2 className="text-base font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
+        <div className="flex items-center justify-between px-3.5 sm:px-5 py-3 sm:py-4 border-b border-gray-100 dark:border-gray-800">
+          <h2 className="text-sm sm:text-base font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
             <Clock className="w-4 h-4 text-gray-400" />
             Trigger History
             {logs.length > 0 && (
@@ -301,10 +301,10 @@ export default function DueRemindersPage() {
               <div key={log.id}>
                 <button
                   onClick={() => setExpandedLog(expandedLog === log.id ? null : log.id)}
-                  className="w-full flex items-center justify-between px-5 py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-left"
+                  className="w-full flex items-center justify-between px-3.5 sm:px-5 py-3 sm:py-3.5 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors text-left gap-2"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold uppercase tracking-wider ${
+                  <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider shrink-0 ${
                       log.triggered_by === 'manual'
                         ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800'
                         : 'bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700'

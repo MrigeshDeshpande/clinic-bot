@@ -183,7 +183,7 @@ export default function VisitCompleteModal({ appointment, onClose, onComplete, s
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center animate-backdrop-in">
       <div className="absolute inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative bg-white dark:bg-gray-900 rounded-lg shadow-2xl dark:shadow-gray-900/80 border border-gray-200 dark:border-gray-700 w-full max-w-2xl mx-4 animate-scale-in max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+      <div className="relative bg-white dark:bg-gray-900 rounded-xl shadow-2xl dark:shadow-gray-900/80 border border-gray-200 dark:border-gray-700 w-full max-w-2xl mx-3 sm:mx-4 animate-scale-in max-h-[90dvh] overflow-y-auto" onClick={e => e.stopPropagation()}>
         
         {/* ── Header ── */}
         <div className="px-7 pt-5 pb-4 flex items-start justify-between border-b border-gray-100 dark:border-gray-800">
@@ -194,7 +194,7 @@ export default function VisitCompleteModal({ appointment, onClose, onComplete, s
               </svg>
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">Complete Visit</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base">Complete Visit</h3>
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {appointment.patient_name || 'Patient'}
                 <span> · {appointment.time ? appointment.time.slice(0, 5) : 'Walk-in'}</span>
@@ -214,7 +214,7 @@ export default function VisitCompleteModal({ appointment, onClose, onComplete, s
           <div className="flex flex-col sm:flex-row">
             
             {/* ═══ LEFT PAGE: Treatments Menu ═══ */}
-            <div className="w-1/2 px-6 py-4 border-r border-gray-100 dark:border-gray-800 relative">
+            <div className="w-full sm:w-1/2 px-4 sm:px-6 py-3.5 sm:py-4 border-b sm:border-b-0 sm:border-r border-gray-100 dark:border-gray-800 relative">
               {/* Page corner fold effect */}
               <div className="absolute -right-px top-0 w-3 h-3 bg-gradient-to-br from-transparent via-gray-50 dark:via-gray-800 to-gray-100 dark:to-gray-700 rounded-bl-sm" />
 
@@ -222,7 +222,7 @@ export default function VisitCompleteModal({ appointment, onClose, onComplete, s
                 <svg className="w-3.5 h-3.5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
                 </svg>
-                <h4 className="text-base font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Treatments</h4>
+                <h4 className="text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Treatments</h4>
               </div>
               <p className="text-xs text-gray-400 dark:text-gray-500 mb-2.5">Tap to select — add all that apply</p>
 
@@ -271,12 +271,12 @@ export default function VisitCompleteModal({ appointment, onClose, onComplete, s
             </div>
 
             {/* ═══ RIGHT PAGE: Bill Details ═══ */}
-            <div className="w-1/2 px-6 py-4">
+            <div className="w-full sm:w-1/2 px-4 sm:px-6 py-3.5 sm:py-4">
               <div className="flex items-center gap-1.5 mb-3">
                 <svg className="w-3.5 h-3.5 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                 </svg>
-                <h4 className="text-base font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Bill Details</h4>
+                <h4 className="text-xs sm:text-sm font-semibold text-gray-800 dark:text-gray-200 uppercase tracking-wide">Bill Details</h4>
               </div>
 
               <div className="space-y-2.5">
@@ -338,7 +338,7 @@ export default function VisitCompleteModal({ appointment, onClose, onComplete, s
           </div>
 
           {/* ── Footer ── */}
-          <div className="border-t border-gray-100 dark:border-gray-800 px-6 py-4 space-y-3">
+          <div className="border-t border-gray-100 dark:border-gray-800 px-4 sm:px-6 py-3.5 sm:py-4 space-y-3">
 
             {/* Expandable diagnosis & follow-up */}
             {!showDetails && (

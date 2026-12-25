@@ -43,19 +43,19 @@ export default function VisitSummary({ form, toothDiagnoses = [], selectedTreatm
           ? <ChevronDown className="w-4 h-4 text-gray-400 shrink-0" />
           : <ChevronRight className="w-4 h-4 text-gray-400 shrink-0" />
         }
-        <span className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100">Visit Summary</span>
+        <span className="text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100">Visit Summary</span>
       </button>
       {open && (
-        <div className="space-y-2 text-base leading-7">
+        <div className="space-y-1.5 text-xs sm:text-sm leading-5">
           {form.chiefComplaint && (
             <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3">
-              <span className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">CC</span>
+              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">CC</span>
               <span className="text-gray-900 dark:text-gray-100">{form.chiefComplaint}</span>
             </div>
           )}
           {Object.keys(findings).length > 0 && (
             <div className="grid grid-cols-[7rem_minmax(0,1fr)] items-baseline gap-3">
-              <span className="text-sm font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Findings</span>
+              <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">Findings</span>
               <span className="text-gray-700 dark:text-gray-300">
                 {Object.entries(findings).map(([diag, teeth]) => `${diag} (${teeth.join(', ')})`).join('; ')}
               </span>

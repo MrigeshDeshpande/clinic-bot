@@ -845,40 +845,40 @@ function AppointmentsContentInner() {
                   </div>
 
                   {/* Actions Section */}
-                  <div className="flex flex-wrap gap-2.5 pt-3 border-t border-gray-100 dark:border-gray-800/60">
+                  <div className="grid grid-cols-2 gap-2 pt-3 border-t border-gray-100 dark:border-gray-800/60">
                     {a.status === 'confirmed' && a.arrival_status === 'scheduled' && (
                       <button onClick={() => handleArrivalChange(a.id, 'arrived')} disabled={!!arrivalUpdating}
-                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 border border-amber-200 dark:border-amber-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="py-2 px-2.5 text-xs font-semibold rounded-lg bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 border border-amber-200 dark:border-amber-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         📍 Arrived
                       </button>
                     )}
                     {a.status === 'confirmed' && a.arrival_status === 'arrived' && (
                       <button onClick={() => handleArrivalChange(a.id, 'called')} disabled={!!arrivalUpdating}
-                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100/50 border border-blue-200 dark:border-blue-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="py-2 px-2.5 text-xs font-semibold rounded-lg bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100/50 border border-blue-200 dark:border-blue-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         📞 Call
                       </button>
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => setQuickCheckoutModal(a)}
-                        className="flex-1 min-w-[120px] py-2.5 text-xs font-black rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm shadow-emerald-500/10 active:scale-95 transition-all cursor-pointer text-center border border-transparent">
+                        className="col-span-2 py-2 px-3 text-xs font-bold rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white shadow-sm shadow-emerald-500/10 active:scale-95 transition-all cursor-pointer text-center border border-transparent">
                         ₹ Quick Checkout
                       </button>
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => handleStatusChange(a.id, 'no_show')} disabled={!!updating}
-                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 hover:bg-red-100/50 border border-red-200 dark:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="py-2 px-2.5 text-xs font-semibold rounded-lg bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 hover:bg-red-100/50 border border-red-200 dark:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         ✕ No Show
                       </button>
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => setRescheduleModal(a)} disabled={!!cancelUpdating}
-                        className="flex-1 min-w-[95px] py-2.5 text-xs font-bold rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="py-2 px-2.5 text-xs font-semibold rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         ↻ Reschedule
                       </button>
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => handleCancel(a.id)} disabled={!!cancelUpdating}
-                        className="flex-1 min-w-[85px] py-2.5 text-xs font-bold rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-700 hover:border-red-200/50 dark:hover:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="col-span-2 py-2 px-2.5 text-xs font-semibold rounded-lg bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-700 hover:border-red-200/50 dark:hover:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         ✕ Cancel
                       </button>
                     )}

@@ -84,15 +84,15 @@ export default function EditPatientDrawer({ patientProfile, onClose, onSaved, sh
         className="relative w-full max-w-lg max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col"
         onClick={e => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-          <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">Edit Patient</h2>
+        <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800 shrink-0">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Edit Patient</h2>
           <button type="button" onClick={onClose}
             className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-all cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-3 overflow-y-auto flex-1">
+        <form onSubmit={handleSave} className="p-4 space-y-3 overflow-y-auto flex-1">
           <div>
             <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Name</label>
             <input type="text" value={name} onChange={e => setName(e.target.value)}

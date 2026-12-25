@@ -30,7 +30,7 @@ export default function ProvisionalDiagnosisCard({ diagnosisOptions = [], select
               const isSelected = selectedDiagnoses.includes(item);
               return (
                 <button key={item} type="button" onClick={() => onToggleDiagnosis(item)}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                  className={`px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-md text-[11px] sm:text-xs font-medium border transition-colors cursor-pointer ${
                     isSelected
                       ? 'bg-blue-50 dark:bg-blue-900/40 border-blue-400 dark:border-blue-600 text-blue-800 dark:text-blue-200'
                       : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-blue-300 dark:hover:border-blue-600'

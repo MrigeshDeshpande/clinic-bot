@@ -120,7 +120,7 @@ const ToothButton = memo(function ToothButton({
       onContextMenu={(e) => onContextMenu?.(num, e)}
       className={`
         relative flex flex-col items-center justify-center
-        p-px rounded-lg transition-all duration-150 cursor-pointer min-w-[80px]
+        p-px rounded-lg transition-all duration-150 cursor-pointer min-w-0 w-full
         ${!multiSelect ? 'hover:scale-110 hover:z-10 hover:drop-shadow-lg active:scale-95' : ''}
         ${isActive && !multiSelect ? 'scale-110 z-10 ring-2 ring-blue-500/50 ring-offset-1 dark:ring-offset-gray-900 drop-shadow-lg' : ''}
         ${isSelected ? 'ring-2 ring-violet-500/60 ring-offset-1 dark:ring-offset-gray-900' : ''}
@@ -182,7 +182,7 @@ const ToothButton = memo(function ToothButton({
         )}
       </svg>
       <span className={`
-        text-sm sm:text-base font-semibold leading-none select-none transition-colors mt-px
+        text-[10px] sm:text-xs font-semibold leading-none select-none transition-colors mt-px
         ${isActive && !multiSelect ? 'text-blue-600 dark:text-blue-400' : ''}
         ${isSelected ? 'text-violet-600 dark:text-violet-400' : ''}
         ${color && !isActive && !isSelected && !isMissing ? 'text-gray-600 dark:text-gray-300' : ''}
@@ -191,15 +191,15 @@ const ToothButton = memo(function ToothButton({
         {num}
       </span>
       {showDiagDot && (
-        <div className="flex items-center gap-[2.5px] mt-[3px] h-[4.5px]">
+        <div className="flex items-center gap-[2px] mt-[2px] h-[4px]">
           {diagnoses.slice(0, 3).map((d, i) => (
-            <span key={i} className="w-[4.5px] h-[4.5px] rounded-full" style={{ backgroundColor: DIAG_COLORS[d] || FALLBACK_COLOR }} />
+            <span key={i} className="w-[4px] h-[4px] rounded-full" style={{ backgroundColor: DIAG_COLORS[d] || FALLBACK_COLOR }} />
           ))}
-          {diagnoses.length > 3 && <span className="text-xs font-medium text-gray-400 dark:text-gray-500 leading-none ml-[2px]">+{diagnoses.length - 3}</span>}
+          {diagnoses.length > 3 && <span className="text-[9px] font-medium text-gray-400 dark:text-gray-500 leading-none ml-[1px]">+{diagnoses.length - 3}</span>}
         </div>
       )}
       {treatment && !isMissing && (
-        <span className="text-xs text-emerald-500 dark:text-emerald-400 leading-none mt-[2px] font-medium truncate max-w-full px-0.5">
+        <span className="text-[9px] sm:text-[10px] text-emerald-500 dark:text-emerald-400 leading-none mt-[2px] font-medium truncate max-w-full px-0.5">
           {treatment}
         </span>
       )}
@@ -223,9 +223,9 @@ const ToothButton = memo(function ToothButton({
 
 function LoadingSkeleton() {
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-3 sm:p-4">
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-2.5 sm:p-4">
       <div className="flex items-center justify-between mb-2 px-0.5">
-        <span className="text-base font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">Dental Chart</span>
+        <span className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">Dental Chart</span>
         <div className="w-10 h-4 bg-gray-100 dark:bg-gray-800 rounded animate-pulse" />
       </div>
       <div className="space-y-1">
@@ -388,9 +388,9 @@ export default function ToothGrid({
 
   function renderRow(teeth, labelLeft, labelRight) {
     return (
-      <div className="flex items-start gap-0">
-        <div className="flex flex-col items-center pt-6 w-5 shrink-0">
-          <span className="text-sm font-bold text-gray-400 dark:text-gray-500">{labelLeft}</span>
+      <div className="flex items-start gap-1">
+        <div className="flex flex-col items-center pt-3 sm:pt-4 w-4 shrink-0">
+          <span className="text-[10px] sm:text-xs font-bold text-gray-400 dark:text-gray-500">{labelLeft}</span>
         </div>
         <div className="flex-1 min-w-0">
           <div className="hidden sm:grid sm:grid-cols-16 gap-0">
@@ -410,8 +410,8 @@ export default function ToothGrid({
               />
             ))}
           </div>
-          <div className="sm:hidden overflow-x-auto snap-x snap-mandatory scrollbar-thin">
-            <div className="grid grid-cols-16 gap-0 min-w-[1280px]">
+          <div className="sm:hidden overflow-x-auto snap-x snap-mandatory scrollbar-thin pb-1">
+            <div className="grid grid-cols-16 gap-0 min-w-[544px]">
               {teeth.map(num => (
                 <ToothButton
                   key={num}
@@ -430,23 +430,23 @@ export default function ToothGrid({
             </div>
           </div>
         </div>
-        <div className="flex flex-col items-center pt-6 w-5 shrink-0">
-          <span className="text-sm font-bold text-gray-400 dark:text-gray-500">{labelRight}</span>
+        <div className="flex flex-col items-center pt-3 sm:pt-4 w-4 shrink-0">
+          <span className="text-[10px] sm:text-xs font-bold text-gray-400 dark:text-gray-500">{labelRight}</span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-3 sm:p-4" ref={gridRef} tabIndex={multiSelect ? -1 : 0} onKeyDown={() => {}}>
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm p-2.5 sm:p-4" ref={gridRef} tabIndex={multiSelect ? -1 : 0} onKeyDown={() => {}}>
       {/* Header */}
       <div className="flex items-center justify-between mb-2 px-0.5">
-        <span className="text-base font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">Dental Chart</span>
+        <span className="text-xs font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500">Dental Chart</span>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => { setMultiSelect(!multiSelect); setSelectedTeeth(new Set()); }}
-            className={`text-sm font-medium px-3 py-1 rounded-md border transition-all ${
+            className={`text-xs font-medium px-2.5 py-0.5 rounded-md border transition-all ${
               multiSelect
                 ? 'bg-violet-100 dark:bg-violet-900/40 border-violet-300 dark:border-violet-600 text-violet-700 dark:text-violet-300'
                 : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-400 dark:text-gray-500 hover:border-violet-300'
@@ -454,7 +454,7 @@ export default function ToothGrid({
           >
             {multiSelect ? 'Exit Multi' : 'Multi'}
           </button>
-          <span className="text-sm text-gray-400 dark:text-gray-500 font-medium">FDI</span>
+          <span className="text-xs text-gray-400 dark:text-gray-500 font-medium">FDI</span>
         </div>
       </div>
 

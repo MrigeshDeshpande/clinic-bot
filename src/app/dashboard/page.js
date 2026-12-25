@@ -863,7 +863,7 @@ export default function DashboardPage() {
         {/* Header always rendered for LCP */}
         <div className="flex items-center justify-between mb-6">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">Dashboard</h1>
+            <h1 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-gray-100">Dashboard</h1>
             <p className="text-gray-500 dark:text-gray-400 mt-1">{formatDateLong(selectedDate)}</p>
           </div>
         </div>
@@ -892,7 +892,7 @@ export default function DashboardPage() {
       <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Today&apos;s Clinic</h1>
+            <h1 className="text-lg sm:text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Today&apos;s Clinic</h1>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
               {formatDateLong(selectedDate)}
               {nextAppointment && (

@@ -4,7 +4,6 @@ import PrescriptionHeader from './PrescriptionHeader';
 import { getTreatmentName } from '@/lib/treatments';
 
 const A4_W = 794;
-const A4_H = 1123;
 const LABEL_CLS = 'text-xs font-semibold text-gray-400 uppercase tracking-wider';
 const VALUE_CLS = 'text-xs text-gray-900';
 const SECTION_TITLE = 'text-xs font-bold text-[#1e3a5f] uppercase tracking-wider mb-1.5';
@@ -23,18 +22,27 @@ function ToothTypeLabel({ diagnoses }) {
 
 export default function PrescriptionPreview({ form, patientProfile, treatmentFees, consultationFee, onClose }) {
   const containerRef = useRef(null);
+  const contentRef = useRef(null);
   const [scale, setScale] = useState(0.6);
+  const [contentHeight, setContentHeight] = useState(500);
 
   useEffect(() => {
     const el = containerRef.current;
+    const contentEl = contentRef.current;
     if (!el) return;
     function calcScale() {
       const w = el.clientWidth;
       if (w > 0) setScale(Math.min(w / A4_W, 1));
+      if (contentEl && contentEl.offsetHeight > 0) {
+        setContentHeight(contentEl.offsetHeight);
+      }
     }
     calcScale();
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(calcScale) : null;
-    if (ro) ro.observe(el);
+    if (ro) {
+      ro.observe(el);
+      if (contentEl) ro.observe(contentEl);
+    }
     window.addEventListener('resize', calcScale);
     return () => {
       if (ro) ro.disconnect();
@@ -55,10 +63,10 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
   const selectedTreatments = Object.keys(treatmentFees || {});
   const totalFees = (consultationFee || 0) + Object.values(treatmentFees || {}).reduce((s, v) => s + getFeeAmount(v), 0) + (Number(form.medicineCharges) || 0);
   const scaledW = A4_W * scale;
-  const scaledH = A4_H * scale;
+  const scaledH = contentHeight * scale;
 
   return (
-    <div className="w-full bg-white dark:bg-gray-900 h-full flex flex-col" style={{ fontFamily: "'Poppins', 'DejaVu Sans', system-ui, sans-serif" }}>
+    <div className="w-full bg-white dark:bg-gray-900 flex flex-col max-h-full" style={{ fontFamily: "'Poppins', 'DejaVu Sans', system-ui, sans-serif" }}>
       {/* Header */}
       <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Prescription Preview</span>
@@ -77,9 +85,9 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
         </div>
       </div>
       {/* Scaled A4 page */}
-      <div ref={containerRef} className="flex-1 overflow-y-auto scrollbar-none flex items-start justify-center bg-white dark:bg-gray-900">
+      <div ref={containerRef} className="overflow-y-auto scrollbar-none flex items-start justify-center bg-white dark:bg-gray-900">
         <div style={{ width: scaledW, height: scaledH, overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', borderRadius: 2, flexShrink: 0 }}>
-          <div style={{ width: A4_W, height: A4_H, transform: `scale(${scale})`, transformOrigin: 'top left', background: '#fff', color: '#111827', display: 'flex', flexDirection: 'column' }}>
+          <div ref={contentRef} style={{ width: A4_W, transform: `scale(${scale})`, transformOrigin: 'top left', background: '#fff', color: '#111827', display: 'flex', flexDirection: 'column' }}>
             <PrescriptionHeader />
 
             {/* === PATIENT INFO === */}
@@ -274,7 +282,7 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
             </div>
 
             {/* === STICKY FOOTER === */}
-            <div style={{ background: primaryColor, color: '#fff', padding: '6px 28px', fontSize: 8, lineHeight: 1.4, marginTop: 'auto' }}>
+            <div style={{ background: primaryColor, color: '#fff', padding: '6px 28px', fontSize: 8, lineHeight: 1.4, marginTop: 12 }}>
               <span style={{ fontWeight: 700 }}>NOTE:</span>{' '}
               Please inform the doctor of any medical conditions (BP, Diabetes, Thyroid, Asthma, Allergies, Pregnancy, HIV, etc.) before treatment.
             </div>

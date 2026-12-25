@@ -2403,52 +2403,55 @@ function VisitPageInner() {
     <div className="pb-24 lg:pb-10">
       <div>
         {/* ── Title Bar — patient context + persistent primary action ── */}
-        <div className="pb-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800">
-          <div className="flex items-center gap-3">
-            {appointmentId && (
-              <button onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')} className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-                <ArrowLeft className="w-4 h-4 text-gray-500 dark:text-gray-400" />
-              </button>
-            )}
-            <div>
-              <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
-                {visitMode === VISIT_MODES.EDIT_COMPLETED_VISIT
-                  ? 'Edit Visit'
-                  : appointmentId
-                    ? 'Patient Visit'
-                    : 'New Walk-in Visit'}
-              </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Clinical record, dental chart &amp; prescription</p>
+        <div className="pb-3 mb-4 flex flex-col gap-2.5 border-b border-gray-200 dark:border-gray-800">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              {appointmentId && (
+                <button onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')} className="w-8 h-8 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer shrink-0">
+                  <ArrowLeft className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                </button>
+              )}
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100 tracking-tight truncate">
+                  {visitMode === VISIT_MODES.EDIT_COMPLETED_VISIT
+                    ? 'Edit Visit'
+                    : appointmentId
+                      ? 'Patient Visit'
+                      : 'New Walk-in Visit'}
+                </h1>
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate">Clinical record, dental chart &amp; prescription</p>
+              </div>
             </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 justify-end">
             {formDirty && (
-              <span className="h-7 px-2.5 rounded-md text-xs font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 inline-flex items-center gap-1.5">
+              <span className="h-6 px-2 rounded-md text-[11px] font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 inline-flex items-center gap-1 shrink-0">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 Unsaved
               </span>
             )}
+          </div>
+
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-1.5">
             <button
               type="button"
               onClick={() => setActiveDrawer(d => d === 'history' ? null : 'history')}
-              className={`h-9 px-3 text-xs font-medium rounded-lg border transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeDrawer === 'history'
                   ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white'
                   : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
               }`}
             >
-              History &amp; Billing
+              <span>History &amp; Billing</span>
               {(medicalHistory?.allergies || medicalHistory?.chronicConditions) && (
-                <span className="w-2 h-2 rounded-full bg-red-500" title="Medical alert" />
+                <span className="w-1.5 h-1.5 rounded-full bg-red-500 shrink-0" title="Medical alert" />
               )}
               {totalFees > 0 && (
-                <span className="text-[11px] opacity-75">· ₹{totalFees.toLocaleString('en-IN')}</span>
+                <span className="text-[10px] opacity-75">· ₹{totalFees.toLocaleString('en-IN')}</span>
               )}
             </button>
             <button
               type="button"
               onClick={() => setActiveDrawer(d => d === 'followup' ? null : 'followup')}
-              className={`h-9 px-3 text-xs font-medium rounded-lg border transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 activeDrawer === 'followup'
                   ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white'
                   : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
@@ -2458,12 +2461,12 @@ function VisitPageInner() {
             </button>
             <button type="button"
               onClick={() => setShowPreview(s => !s)}
-              className={`h-9 px-3 text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+              className={`h-8 px-2.5 text-xs font-medium rounded-lg border transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 showPreview
                   ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
                   : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
               }`}>
-              <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                 <path strokeLinecap="round" strokeLinejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
               </svg>
@@ -2473,7 +2476,7 @@ function VisitPageInner() {
               type="submit"
               form="visit-form"
               disabled={submitting}
-              className="h-9 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
+              className="h-8 px-3 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap inline-flex items-center justify-center sm:ml-auto"
             >
               {submitting ? 'Saving...' : getVisitModeLabel(visitMode)}
             </button>
@@ -2541,16 +2544,16 @@ function VisitPageInner() {
 
               {/* ── Patient Context Card (Full-width compact header) ── */}
               {patientProfile && (
-                <div className="border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 p-4">
-                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 p-3 sm:p-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
                     {/* Left: Avatar + Name + Clean Inline Demographics */}
-                    <div className="flex items-start sm:items-center gap-3 min-w-0">
-                      <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-sm font-semibold text-gray-700 dark:text-gray-200 shrink-0">
+                    <div className="flex items-start sm:items-center gap-2.5 min-w-0">
+                      <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-xs sm:text-sm font-semibold text-gray-700 dark:text-gray-200 shrink-0">
                         {(patientProfile.name || form.patientName || '?')[0].toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <h2 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
                             {patientProfile.name || form.patientName}
                           </h2>
                           {patientProfile.blood_group && (
@@ -2608,17 +2611,17 @@ function VisitPageInner() {
                     </div>
 
                     {/* Right: Consistent Compact Action Toolbar */}
-                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                    <div className="flex items-center gap-1.5 flex-wrap shrink-0">
                       <button type="button" onClick={() => setShowEditDrawer(true)}
-                        className="h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
-                        <Pencil className="w-3.5 h-3.5 shrink-0" />
+                        className="h-7 px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                        <Pencil className="w-3 h-3 shrink-0" />
                         <span>Edit Profile</span>
                       </button>
                       {!appointmentId && (
                         <>
                           <button type="button" onClick={() => setShowWalkInDrawer(true)}
-                            className="h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/30 transition-colors cursor-pointer">
-                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            className="h-7 px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-medium rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/30 transition-colors cursor-pointer">
+                            <Plus className="w-3 h-3 shrink-0" />
                             <span>New Walk-in</span>
                           </button>
                           <button type="button" onClick={() => {
@@ -2626,13 +2629,13 @@ function VisitPageInner() {
                             setShowPatientSearch(nextOpen);
                             setForm(f => ({ ...f, patientName: nextOpen ? '' : (patientProfile?.name || '') }));
                           }}
-                            className={`h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                            className={`h-7 px-2.5 inline-flex items-center justify-center gap-1 text-[11px] font-medium rounded-lg border transition-colors cursor-pointer ${
                               showPatientSearch
                                 ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
                                 : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
                             }`}>
-                            <Search className="w-3.5 h-3.5 shrink-0" />
-                            <span>{showPatientSearch ? 'Cancel Search' : 'Change Patient'}</span>
+                            <Search className="w-3 h-3 shrink-0" />
+                            <span>{showPatientSearch ? 'Cancel' : 'Change Patient'}</span>
                           </button>
                         </>
                       )}
@@ -2688,7 +2691,7 @@ function VisitPageInner() {
                 return (
                   <div className="space-y-4">
                     {/* Step Switcher Bar */}
-                    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
+                    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1 grid grid-cols-3 gap-1">
                       {steps.map((step) => {
                         const isActive = activeStep === step.id;
                         return (
@@ -2696,22 +2699,33 @@ function VisitPageInner() {
                             key={step.id}
                             type="button"
                             onClick={() => setActiveStep(step.id)}
-                            className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                            className={`flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1.5 sm:px-3 py-1.5 sm:py-2 rounded-lg text-[11px] sm:text-xs font-semibold transition-all cursor-pointer min-w-0 ${
                               isActive
                                 ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
                                 : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
                             }`}
                           >
-                            <span className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                              isActive
-                                ? 'bg-white/20 text-white dark:bg-gray-900/15 dark:text-gray-900'
-                                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
-                            }`}>
-                              {step.id}
-                            </span>
-                            <span className="truncate">{step.label}</span>
+                            <div className="flex items-center gap-1 min-w-0">
+                              <span className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center shrink-0 ${
+                                isActive
+                                  ? 'bg-white/20 text-white dark:bg-gray-900/15 dark:text-gray-900'
+                                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                              }`}>
+                                {step.id}
+                              </span>
+                              {step.badge && (
+                                <span className={`sm:hidden px-1 py-0.5 rounded text-[9px] font-bold leading-none ${
+                                  isActive
+                                    ? 'bg-blue-500 text-white'
+                                    : 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300'
+                                }`}>
+                                  {step.badge}
+                                </span>
+                              )}
+                            </div>
+                            <span className="truncate max-w-full text-center leading-tight">{step.label}</span>
                             {step.badge && (
-                              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                              <span className={`hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
                                 isActive
                                   ? 'bg-blue-500 text-white dark:bg-blue-600'
                                   : 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300'
@@ -3043,7 +3057,7 @@ function VisitPageInner() {
           <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
             <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowPreview(false)} />
             <div
-              className="relative w-full max-w-[796px] h-[90dvh] rounded-2xl shadow-2xl overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex flex-col"
+              className="relative w-full max-w-[796px] max-h-[90dvh] rounded-2xl shadow-2xl overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex flex-col"
               onClick={e => e.stopPropagation()}
             >
               <PrescriptionPreview

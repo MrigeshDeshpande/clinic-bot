@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { Bell, X, MessageSquare, IndianRupee, Clock } from 'lucide-react';
 
@@ -175,14 +176,10 @@ export default function NotificationPanel({ compact, placement = 'bottom-right' 
         )}
       </button>
 
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal(
         <>
-          <div className="fixed inset-0 bg-black/20 dark:bg-black/50 z-40 cursor-pointer" onClick={() => setOpen(false)} />
-          <div className={`absolute z-50 w-[calc(100vw-1.5rem)] max-w-sm sm:w-96 bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl dark:shadow-gray-900/60 overflow-hidden animate-scale-in ${
-            placement === 'bottom-right'
-              ? 'right-0 top-full mt-2'
-              : 'left-0 bottom-full mb-2'
-          }`}>
+          <div className="fixed inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-[1px] z-[9998] cursor-pointer" onClick={() => setOpen(false)} />
+          <div className="fixed inset-x-3 top-14 max-h-[calc(100dvh-4.5rem)] flex flex-col sm:inset-x-auto sm:right-6 sm:top-14 sm:w-96 sm:max-h-[80vh] z-[9999] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl dark:shadow-gray-900/60 overflow-hidden animate-scale-in">
             {/* Header */}
             <div className="px-4 pt-3.5 pb-2.5 border-b border-gray-100 dark:border-gray-800 space-y-2.5">
               <div className="flex items-center justify-between">
@@ -226,7 +223,7 @@ export default function NotificationPanel({ compact, placement = 'bottom-right' 
             </div>
 
             {/* Body */}
-            <div className="max-h-[360px] overflow-y-auto p-3 space-y-1.5">
+            <div className="flex-1 min-h-0 max-h-[360px] overflow-y-auto p-3 space-y-1.5">
               {loading ? (
                 <div className="space-y-2 p-2 animate-pulse">
                   {[1, 2, 3].map(i => (
@@ -324,7 +321,8 @@ export default function NotificationPanel({ compact, placement = 'bottom-right' 
               )}
             </div>
           </div>
-        </>
+        </>,
+        document.body
       )}
     </div>
   );

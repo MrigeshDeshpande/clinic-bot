@@ -385,7 +385,7 @@ export default function PerToothDiagnosisPanel({
       <div className="bg-white dark:bg-gray-900 px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-800 shrink-0 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100">🦷 Tooth {toothNumber}</h3>
+            <h3 className="text-sm sm:text-base font-bold text-gray-900 dark:text-gray-100">🦷 Tooth {toothNumber}</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">{getToothAnatomicalName(toothNumber)}</p>
           </div>
           <button type="button" onClick={onClose} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors cursor-pointer">
@@ -429,7 +429,7 @@ export default function PerToothDiagnosisPanel({
       </div>
 
       {/* ── Scrollable Modal Body ── */}
-      <div className="p-5 space-y-4 overflow-y-auto flex-1">
+      <div className="p-3.5 sm:p-5 space-y-3.5 overflow-y-auto flex-1">
         {activePage === 1 && (
           <>
             {/* ── History ── */}
@@ -591,7 +591,7 @@ export default function PerToothDiagnosisPanel({
       </div>
 
       {/* ── Modal Footer Pagination ── */}
-      <div className="px-5 py-3 bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between shrink-0">
+      <div className="px-4 py-2.5 bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between shrink-0">
         <div>
           {activePage === 2 ? (
             <button

@@ -436,15 +436,15 @@ export default function StatsPage() {
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
             <div>
-              <div className="text-3xl font-bold text-gray-900 dark:text-gray-100">{stats?.newPatientsThisMonth || 0}</div>
+              <div className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{stats?.newPatientsThisMonth || 0}</div>
               <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">New Patients This Month</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-gray-900 dark:text-gray-100">{stats?.totalPatients || 0}</div>
+              <div className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{stats?.totalPatients || 0}</div>
               <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Total Patients</div>
             </div>
             <div>
-              <div className="text-3xl font-bold text-gray-900 dark:text-gray-100">{stats?.returningPatients || 0}</div>
+              <div className="text-xl sm:text-2xl font-bold text-gray-900 dark:text-gray-100">{stats?.returningPatients || 0}</div>
               <div className="text-sm text-gray-500 dark:text-gray-400 mt-1">Returning Patients ({periodLabel})</div>
             </div>
           </div>
@@ -531,7 +531,7 @@ function KpiCard({ icon, value, label, badge, sub, trend, trendLabel, onClick })
           </span>
         )}
       </div>
-      <div className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-0.5">{value}</div>
+      <div className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-gray-100 mb-0.5">{value}</div>
       <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</div>
       {sub && <div className="mt-1 text-xs text-gray-400 dark:text-gray-500">{sub}</div>}
       {trend !== undefined && (

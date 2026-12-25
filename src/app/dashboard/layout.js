@@ -357,27 +357,29 @@ export default function DashboardLayout({ children }) {
         <ToastContext.Provider value={{ showToast }}>
         <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors duration-200">
           {/* Mobile Header Bar */}
-          <div className="md:hidden fixed top-0 left-0 right-0 z-20 flex items-center justify-between px-4 h-14 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-            <button
-              onClick={() => setSidebarOpen(true)}
-              className="p-2 -ml-2 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-600 dark:text-gray-300"
-              aria-label="Open sidebar"
-            >
-              <Menu className="w-5 h-5" />
-            </button>
-            <Link href="/dashboard" className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-md flex items-center justify-center">
-                <Image src="/logo1.png" alt="Shri Balaji Advanced Dental Care & Implant Center" width={28} height={28} className="w-7 h-7 rounded-md object-contain" />
-              </div>
-              <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Shri Balaji</span>
-            </Link>
-            <div className="flex items-center gap-1">
+          <div className="md:hidden fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 px-3 h-13 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                onClick={() => setSidebarOpen(true)}
+                className="p-1.5 -ml-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-gray-600 dark:text-gray-300 shrink-0"
+                aria-label="Open sidebar"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <Link href="/dashboard" className="flex items-center gap-1.5 min-w-0">
+                <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0">
+                  <Image src="/logo1.png" alt="Shri Balaji Advanced Dental Care & Implant Center" width={24} height={24} className="w-6 h-6 rounded-md object-contain" />
+                </div>
+                <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">Shri Balaji</span>
+              </Link>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
               <Link
                 href="/dashboard/visit"
                 title="New Visit"
-                className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+                className="h-7 px-2 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white text-[11px] font-semibold"
               >
-                <PenSquare className="w-3.5 h-3.5" />
+                <PenSquare className="w-3 h-3" />
                 <span>Visit</span>
               </Link>
               <NotificationPanel compact placement="bottom-right" />
@@ -411,16 +413,16 @@ export default function DashboardLayout({ children }) {
           </div>
 
           {/* Desktop Sidebar */}
-          <aside className={`hidden md:flex fixed left-0 top-0 h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shadow-sm z-10 flex-col transition-all duration-300 ${sidebarCollapsed ? 'w-16 overflow-hidden' : 'w-80'}`}>
+          <aside className={`hidden md:flex fixed left-0 top-0 h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shadow-sm z-10 flex-col transition-all duration-300 ${sidebarCollapsed ? 'w-16 overflow-hidden' : 'md:w-64 lg:w-72 xl:w-80'}`}>
             <div className="flex-1 flex flex-col">
               <SidebarContent pathname={pathname} />
             </div>
           </aside>
 
           {/* Content Area (Top Navbar + Main) */}
-          <div className={`min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'md:ml-16' : 'md:ml-80'}`}>
+          <div className={`min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'md:ml-16' : 'md:ml-64 lg:ml-72 xl:ml-80'}`}>
             {/* Desktop Top Navbar */}
-            <header className="hidden md:flex sticky top-0 z-20 h-14 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-6 lg:px-10 items-center justify-between gap-4">
+            <header className="hidden md:flex sticky top-0 z-20 h-14 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-4 lg:px-8 items-center justify-between gap-4">
               <div className="flex-1 max-w-xl">
                 <GlobalSearch />
               </div>
@@ -465,7 +467,7 @@ export default function DashboardLayout({ children }) {
               </div>
             </header>
 
-            <main className="pt-20 md:pt-6 px-4 sm:px-6 md:px-10 pb-12">
+            <main className="pt-20 md:pt-6 px-3 sm:px-5 lg:px-8 pb-10">
               <div className="animate-fade-in max-w-[1440px] mx-auto">
                 {children}
               </div>

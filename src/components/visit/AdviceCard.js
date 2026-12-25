@@ -8,7 +8,7 @@ export default function AdviceCard({ adviceProps }) {
 
   return (
     <div>
-      <h3 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Advice</h3>
+      <h3 className="text-sm sm:text-base font-semibold text-gray-900 dark:text-gray-100 mb-2.5">Advice</h3>
       <div className="flex flex-wrap gap-2">
         {adviceOptions.map((item, i) => {
           const selected = form.adviceSelected.includes(item);
