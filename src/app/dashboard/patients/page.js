@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Search, Users, ChevronRight, Phone, Calendar, Activity } from 'lucide-react';
+import { Search, Users, ChevronRight, Phone, Calendar, Activity, Stethoscope } from 'lucide-react';
 import { formatDate } from '@/lib/date';
 import { fetchCached } from '@/lib/clientFetchCache';
 
@@ -14,6 +14,7 @@ function PatientsPageInner() {
   const searchParams = useSearchParams();
   const [patients, setPatients] = useState([]);
   const [search, setSearch] = useState(searchParams.get('q') || '');
+  const [filter, setFilter] = useState('all');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const searchRef = useRef(null);
@@ -44,59 +45,62 @@ function PatientsPageInner() {
     return name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
   }
 
-  function getAvatarColor(name) {
-    const colors = [
-      'from-blue-500 to-blue-600',
-      'from-emerald-500 to-teal-600',
-      'from-violet-500 to-purple-600',
-      'from-rose-500 to-pink-600',
-      'from-amber-500 to-orange-600',
-      'from-cyan-500 to-sky-600',
-    ];
-    let hash = 0;
-    for (let i = 0; i < (name || '').length; i++) {
-      hash = name.charCodeAt(i) + ((hash << 5) - hash);
-    }
-    return colors[Math.abs(hash) % colors.length];
-  }
+  const filteredPatients = patients.filter(p => {
+    if (filter === 'returning') return (p.visit_count || 0) > 1;
+    if (filter === 'walkin') return !p.last_visit_time && (p.visit_count || 0) > 0;
+    return true;
+  });
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900">
-      <div className="max-w-6xl mx-auto p-4 md:p-6 lg:p-8 space-y-6">
-        {/* Header */}
-        <div className="flex items-center gap-4">
-          <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-blue-600 shadow-lg shadow-blue-200 dark:shadow-blue-900/50">
-            <Users className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Patients</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Search and manage patient records</p>
-          </div>
+    <div className="space-y-6 pb-10">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-5">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Patients</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Search records, view dental charts, or start a visit</p>
         </div>
+        <div className="grid grid-cols-3 sm:flex items-center h-9 bg-gray-100 dark:bg-gray-800 p-0.5 rounded-lg border border-gray-200/60 dark:border-gray-700/60">
+          {[
+            ['all', `All (${patients.length})`],
+            ['returning', 'Returning'],
+            ['walkin', 'Walk-ins'],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setFilter(key)}
+              className={`h-full px-3 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                filter === key
+                  ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
 
-        {/* Search */}
-        <div className="relative group">
-          <div className="absolute inset-0 bg-gradient-to-r from-blue-500/10 to-emerald-500/10 dark:from-blue-500/5 dark:to-emerald-500/5 rounded-2xl blur-xl transition-opacity opacity-0 group-focus-within:opacity-100" />
-          <div className="relative">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 dark:text-gray-500" />
-            <input
-              ref={searchRef}
-              type="text"
-              placeholder="Search by name or phone..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full pl-12 pr-4 py-3.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 dark:focus:border-blue-500 transition-all duration-200 shadow-sm text-base"
-            />
-            {search && (
-              <button
-                onClick={() => setSearch('')}
-                className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
-              >
-                ✕
-              </button>
-            )}
-          </div>
-        </div>
+      {/* Search */}
+      <div className="relative">
+        <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" />
+        <input
+          ref={searchRef}
+          type="text"
+          placeholder="Search by name or phone..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="w-full pl-10 pr-9 py-2.5 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+        />
+        {search && (
+          <button
+            onClick={() => setSearch('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
+          >
+            ✕
+          </button>
+        )}
+      </div>
 
         {/* Patients List */}
         {loading ? (
@@ -127,120 +131,148 @@ function PatientsPageInner() {
               Retry
             </button>
           </div>
-        ) : patients.length === 0 ? (
-          <div className="text-center py-20">
-            <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-700 mb-6">
-              <Users className="w-10 h-10 text-gray-400 dark:text-gray-500" />
-            </div>
-                <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-2">No patients found</h3>
-            <p className="text-gray-500 dark:text-gray-400 text-sm max-w-sm mx-auto">
-              {search ? 'Try a different search term or clear the search filter' : 'Patients will appear here once they book appointments through WhatsApp'}
+        ) : filteredPatients.length === 0 ? (
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 text-center py-14 px-4">
+            <Users className="w-8 h-8 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">No patients found</h3>
+            <p className="text-xs text-gray-500 dark:text-gray-400 max-w-sm mx-auto mt-1">
+              {search || filter !== 'all' ? 'Try adjusting your search or filter' : 'Patients will appear here once they book appointments'}
             </p>
           </div>
         ) : (
-          <div className="grid gap-3">
-            {patients.map((patient, idx) => (
-              <button
-                key={`${patient.id}-${idx}`}
-                type="button"
-                onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
-                className="group relative w-full text-left bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 p-4 md:p-5 hover:border-blue-200 dark:hover:border-blue-700 hover:shadow-lg hover:shadow-blue-100/50 dark:hover:shadow-blue-900/20 transition-all duration-200 animate-in cursor-pointer"
-                style={{ animationDelay: `${idx * 50}ms` }}
-              >
-                {/* Mobile Layout (up to sm) */}
-                <div className="flex sm:hidden flex-col gap-3">
-                  {/* Top Row: Avatar + Name + Arrow */}
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl bg-gradient-to-br ${getAvatarColor(patient.name)} flex items-center justify-center text-white font-semibold text-xs shadow-md shrink-0`}>
-                      {getInitials(patient.name)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        {patient.name === '?' ? 'Unknown Patient' : patient.name}
-                      </h3>
-                    </div>
-                    <div className="shrink-0 w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 flex items-center justify-center transition-colors">
-                      <ChevronRight className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors" />
-                    </div>
-                  </div>
+          <>
+            {/* Desktop Table */}
+            <div className="hidden md:block bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/60">
+                    <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Patient</th>
+                    <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Phone</th>
+                    <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Visits</th>
+                    <th className="text-left px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Last Visit</th>
+                    <th className="text-right px-5 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {filteredPatients.map((patient, idx) => (
+                    <tr
+                      key={`${patient.id}-${idx}`}
+                      onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
+                      className="hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-700 dark:text-gray-200 font-semibold text-xs shrink-0">
+                            {getInitials(patient.name)}
+                          </div>
+                          <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                            {patient.name === '?' ? 'Unknown Patient' : patient.name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-300 tabular-nums">
+                        {patient.phone || '—'}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        {patient.visit_count > 0 ? (
+                          <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700">
+                            <Activity className="w-3 h-3 text-gray-500 dark:text-gray-400" />
+                            {patient.visit_count}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-gray-400">0</span>
+                        )}
+                      </td>
+                      <td className="px-5 py-3.5 text-xs text-gray-500 dark:text-gray-400">
+                        {patient.last_visit ? (
+                          <span className="inline-flex items-center gap-1.5">
+                            {formatDate(patient.last_visit)}
+                            {!patient.last_visit_time && patient.visit_count > 0 && (
+                              <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 border border-gray-200 dark:border-gray-700">
+                                Walk-in
+                              </span>
+                            )}
+                          </span>
+                        ) : '—'}
+                      </td>
+                      <td className="px-5 py-3.5 text-right" onClick={e => e.stopPropagation()}>
+                        <div className="inline-flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/dashboard/visit?patientId=${patient.id}`)}
+                            className="h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer whitespace-nowrap"
+                          >
+                            <Stethoscope className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+                            New Visit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
+                            className="h-8 px-3 inline-flex items-center gap-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer whitespace-nowrap"
+                          >
+                            Profile
+                            <ChevronRight className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
 
-                  {/* Divider */}
-                  <div className="border-t border-gray-100 dark:border-gray-800/80 my-0.5" />
-
-                  {/* Bottom Row: Metadata info */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-3 text-gray-500 dark:text-gray-400">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <Phone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                        {patient.phone || 'N/A'}
-                      </span>
-                      {patient.last_visit && (
-                        <span className="flex items-center gap-1.5 font-medium">
-                          <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                          Last: {formatDate(patient.last_visit)}
-                          {!patient.last_visit_time && patient.visit_count > 0 && (
-                            <span className="text-[9px] font-extrabold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 px-1.5 py-0.5 rounded-full border border-violet-100/50 dark:border-violet-800/50 shrink-0">Walk-in</span>
-                          )}
-                        </span>
-                      )}
+            {/* Mobile & Tablet List */}
+            <div className="md:hidden bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden">
+              {filteredPatients.map((patient, idx) => (
+                <div
+                  key={`${patient.id}-${idx}`}
+                  onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
+                  className="px-4 py-3.5 flex flex-col gap-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer"
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-gray-700 dark:text-gray-200 font-semibold text-xs shrink-0">
+                        {getInitials(patient.name)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                          {patient.name === '?' ? 'Unknown Patient' : patient.name}
+                        </p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2 mt-0.5">
+                          <span className="inline-flex items-center gap-1"><Phone className="w-3 h-3" />{patient.phone || 'N/A'}</span>
+                          {patient.last_visit && <span className="inline-flex items-center gap-1"><Calendar className="w-3 h-3" />{formatDate(patient.last_visit)}</span>}
+                        </p>
+                      </div>
                     </div>
-
                     {patient.visit_count > 0 && (
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800 shrink-0">
-                        <Activity className="w-3 h-3" />
-                        {patient.visit_count} visit{patient.visit_count !== 1 ? 's' : ''}
+                      <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 shrink-0">
+                        {patient.visit_count}v
                       </span>
                     )}
                   </div>
-                </div>
-
-                {/* Desktop Layout (sm and up) */}
-                <div className="hidden sm:flex items-center gap-4">
-                  {/* Avatar with initials */}
-                  <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${getAvatarColor(patient.name)} flex items-center justify-center text-white font-semibold text-sm shadow-md shrink-0`}>
-                    {getInitials(patient.name)}
-                  </div>
-
-                  {/* Info */}
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 truncate group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
-                        {patient.name === '?' ? 'Unknown Patient' : patient.name}
-                      </h3>
-                      {patient.visit_count > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200/50 dark:border-emerald-800 shrink-0">
-                          <Activity className="w-3 h-3" />
-                          {patient.visit_count} visit{patient.visit_count !== 1 ? 's' : ''}
-                        </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-x-4 gap-y-1 text-base text-gray-500 dark:text-gray-400">
-                      <span className="flex items-center gap-1.5 font-medium">
-                        <Phone className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                        {patient.phone || 'N/A'}
-                      </span>
-                      {patient.last_visit && (
-                        <span className="flex items-center gap-1.5 font-medium">
-                          <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
-                          Last: {formatDate(patient.last_visit)}
-                          {!patient.last_visit_time && patient.visit_count > 0 && (
-                            <span className="text-[10px] font-bold text-violet-600 dark:text-violet-400 bg-violet-50 dark:bg-violet-900/30 px-1.5 py-0.5 rounded-full border border-violet-100 dark:border-violet-800 shrink-0">Walk-in</span>
-                          )}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Arrow */}
-                  <div className="shrink-0 w-8 h-8 rounded-xl bg-gray-50 dark:bg-gray-800 group-hover:bg-blue-50 dark:group-hover:bg-blue-900/30 flex items-center justify-center transition-colors">
-                    <ChevronRight className="w-4 h-4 text-gray-400 dark:text-gray-500 group-hover:text-blue-500 dark:group-hover:text-blue-400 transition-colors" />
+                  <div className="grid grid-cols-2 gap-2" onClick={e => e.stopPropagation()}>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/dashboard/visit?patientId=${patient.id}`)}
+                      className="h-9 inline-flex items-center justify-center gap-1.5 rounded-lg text-xs font-medium bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 cursor-pointer"
+                    >
+                      <Stethoscope className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+                      New Visit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => router.push(`/dashboard/patients/${patient.id}`)}
+                      className="h-9 inline-flex items-center justify-center gap-1 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white cursor-pointer"
+                    >
+                      Profile
+                      <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
                   </div>
                 </div>
-              </button>
-            ))}
-          </div>
+              ))}
+            </div>
+          </>
         )}
-      </div>
 
       <style jsx>{`
         @keyframes slideUp {

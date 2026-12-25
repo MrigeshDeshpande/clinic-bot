@@ -337,46 +337,46 @@ function AppointmentsContentInner() {
 
   return (
     <>
-      <div className="animate-fade-in">
-        <div className="sticky top-14 md:top-0 bg-white/80 dark:bg-gray-950/80 backdrop-blur-md z-10 py-4 mb-6 -mx-4 md:-mx-8 px-4 md:px-8 border-b border-gray-100 dark:border-gray-900 transition-all">
+      <div className="animate-fade-in space-y-6 pb-10">
+        <div className="pb-5 border-b border-gray-200 dark:border-gray-800">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h1 className="text-2xl font-black tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
+              <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
                 Appointments
                 {data?.totals?.confirmed > 0 && (
-                  <span className="inline-flex items-center justify-center w-5 h-5 text-[10px] font-bold rounded-full bg-blue-500 text-white animate-pulse">
-                    {data.totals.confirmed}
+                  <span className="inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-md bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800">
+                    {data.totals.confirmed} active
                   </span>
                 )}
               </h1>
-              <p className="text-xs text-gray-500 dark:text-gray-400 font-medium mt-0.5">
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                 {scope === 'future' ? 'All upcoming visits' : formatDateLong(selectedDate)}
                 {todayRevenue > 0 && (
-                  <span className="ml-2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 font-bold border border-emerald-150 dark:border-emerald-800">
-                    ₹{todayRevenue.toLocaleString('en-IN')}
+                  <span className="ml-2 text-emerald-600 dark:text-emerald-400 font-semibold">
+                    · ₹{todayRevenue.toLocaleString('en-IN')}
                   </span>
                 )}
               </p>
             </div>
-              <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            <div className="flex flex-col xs:flex-row sm:flex-row items-stretch xs:items-center gap-2 w-full sm:w-auto">
               {/* Segmented Tab Control */}
-              <div className="flex items-center bg-gray-150/70 dark:bg-gray-900/60 p-1 rounded-2xl border border-gray-200/50 dark:border-gray-800/80 shrink-0 w-full xs:w-auto">
+              <div className="grid grid-cols-2 sm:flex items-center h-9 bg-gray-100 dark:bg-gray-800 p-0.5 rounded-lg border border-gray-200/60 dark:border-gray-700/60">
                 <button
                   onClick={() => setScope('day')}
-                  className={`flex-1 xs:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                  className={`h-full flex items-center justify-center px-3 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     scope === 'day'
-                      ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-405 shadow-sm border border-gray-200/30 dark:border-gray-700'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 border border-transparent'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
                   Day View
                 </button>
                 <button
                   onClick={() => setScope('future')}
-                  className={`flex-1 xs:flex-initial flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black transition-all duration-200 cursor-pointer ${
+                  className={`h-full flex items-center justify-center px-3 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     scope === 'future'
-                      ? 'bg-white dark:bg-gray-800 text-blue-600 dark:text-blue-405 shadow-sm border border-gray-200/30 dark:border-gray-700'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 border border-transparent'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
                   All Future
@@ -385,13 +385,13 @@ function AppointmentsContentInner() {
 
               {/* Date Selector */}
               {scope === 'day' && (
-                <div className="relative flex-1 xs:flex-initial" ref={calRef}>
+                <div className="relative" ref={calRef}>
                   <button
                     onClick={() => setShowCalendar(!showCalendar)}
-                    className="w-full xs:w-auto flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-blue-50/50 dark:bg-blue-950/20 text-blue-600 dark:text-blue-400 shadow-sm border border-blue-100/50 dark:border-blue-900/50 text-xs font-black hover:bg-blue-100/50 transition-all cursor-pointer"
+                    className="w-full sm:w-auto h-9 inline-flex items-center justify-center gap-1.5 px-3 rounded-lg bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer whitespace-nowrap"
                   >
-                    <svg className="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                    <svg className="w-3.5 h-3.5 shrink-0 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                     </svg>
                     {formatDateShort(selectedDate)}
                   </button>
@@ -400,7 +400,7 @@ function AppointmentsContentInner() {
                     <>
                       <div className="fixed inset-0 bg-black/45 dark:bg-black/65 backdrop-blur-sm z-40 cursor-pointer animate-backdrop-in" onClick={() => setShowCalendar(false)} />
                       <div className="fixed md:absolute inset-x-4 top-1/2 -translate-y-1/2 md:inset-auto md:translate-y-0 md:right-0 md:top-full md:mt-2 z-50 flex justify-center md:block pointer-events-none">
-                        <div className="w-full max-w-[320px] md:w-72 bg-white dark:bg-gray-900 rounded-3xl border border-gray-150/70 dark:border-gray-800 shadow-2xl p-1 md:p-0 animate-scale-in md:animate-slide-down pointer-events-auto">
+                        <div className="w-full max-w-[320px] md:w-72 bg-white dark:bg-gray-900 rounded-3xl border border-gray-100/70 dark:border-gray-800 shadow-2xl p-1 md:p-0 animate-scale-in md:animate-slide-down pointer-events-auto">
                           <Calendar selectedDate={selectedDate} onDateSelect={handleDateSelect} dotDates={dotDates} onMonthChange={(y, m) => fetchCalendarDots(`${y}-${String(m).padStart(2,'0')}-01`)} />
                         </div>
                       </div>
@@ -413,16 +413,16 @@ function AppointmentsContentInner() {
         </div>
 
       {/* Search */}
-      <div className="relative mb-6">
+      <div className="relative">
         <svg className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
         </svg>
         <input
           type="text"
           value={searchQuery}
           onChange={e => setSearchQuery(e.target.value)}
           placeholder="Search by patient name or phone..."
-          className="w-full pl-11 pr-10 py-3 rounded-2xl bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 text-sm text-gray-900 dark:text-gray-150 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-4 focus:ring-blue-500/10 focus:border-blue-500 dark:focus:ring-blue-400/20 dark:focus:border-blue-400 transition-all shadow-sm"
+          className="w-full h-10 pl-10 pr-9 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
         />
         {searchQuery && (
           <button onClick={() => setSearchQuery('')}
@@ -445,23 +445,21 @@ function AppointmentsContentInner() {
         <div className="space-y-6">
           {/* Summary Cards */}
             {data?.totals && (
-            <div className="flex gap-2.5 overflow-x-auto pb-3 -mx-4 px-4 md:mx-0 md:px-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none] md:grid md:grid-cols-5 md:overflow-visible shrink-0">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5">
               {TOTALS_CONFIG.map(cfg => {
                 const isActive = cfg.key === 'confirmed' ? noFilter : filterKey === cfg.key;
                 return (
                 <button key={cfg.key} onClick={() => setFilterKey(isActive ? null : cfg.key)}
-                  className={`flex-shrink-0 w-[115px] md:w-auto text-left rounded-2xl border shadow-sm p-3 transition-all duration-300 group cursor-pointer active:scale-[0.97] ${
+                  className={`text-left rounded-xl border p-3 transition-colors cursor-pointer ${
                     isActive 
-                      ? 'bg-blue-50/45 dark:bg-blue-900/15 border-blue-500 dark:border-blue-400 ring-4 ring-blue-500/10 dark:ring-blue-400/10 -translate-y-0.5 shadow-md' 
-                      : 'bg-white dark:bg-gray-900 border-gray-150/70 dark:border-gray-850 hover:border-gray-300 dark:hover:border-gray-750 hover:shadow-md hover:-translate-y-0.5'
+                      ? 'bg-blue-50/60 dark:bg-blue-900/20 border-blue-500 dark:border-blue-400' 
+                      : 'bg-white dark:bg-gray-900 border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700'
                   }`}>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <p className={`text-[10px] font-bold uppercase tracking-wider truncate ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400 dark:text-gray-500'}`}>{cfg.label}</p>
-                    <div className={`w-5.5 h-5.5 rounded-lg ${cfg.bg} flex items-center justify-center ring-2 ring-white dark:ring-gray-900 shadow-sm shrink-0 group-hover:scale-110 transition-transform`}>
-                      <svg className={`w-3 h-3 ${cfg.color}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">{cfg.icon}</svg>
-                    </div>
+                  <div className="flex items-center justify-between mb-1">
+                    <p className={`text-[11px] font-medium uppercase tracking-wider truncate ${isActive ? 'text-blue-600 dark:text-blue-400' : 'text-gray-500 dark:text-gray-400'}`}>{cfg.label}</p>
+                    <svg className={`w-3.5 h-3.5 ${cfg.color} shrink-0`} fill="none" viewBox="0 0 24 24" stroke="currentColor">{cfg.icon}</svg>
                   </div>
-                  <p className={`text-2xl font-black tracking-tight leading-none ${cfg.color}`}>{Number(data.totals[cfg.key] || 0)}</p>
+                  <p className={`text-xl font-bold tracking-tight leading-none ${cfg.color}`}>{Number(data.totals[cfg.key] || 0)}</p>
                 </button>
                 );
               })}
@@ -470,15 +468,11 @@ function AppointmentsContentInner() {
 
           {/* Bulk Actions */}
           {data?.totals?.confirmed > 1 && (
-            <div className="flex items-center gap-2 px-1 py-1 bg-gray-50 dark:bg-gray-900/30 rounded-xl border border-gray-150/40 dark:border-gray-850 w-full overflow-x-auto shrink-0 [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]">
-              <span className="text-xs text-gray-500 dark:text-gray-400 font-bold uppercase tracking-wider pl-2 shrink-0">Bulk:</span>
+            <div className="flex flex-wrap items-center gap-2 px-3 py-2 bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800">
+              <span className="text-xs text-gray-500 dark:text-gray-400 font-medium mr-1">Bulk actions:</span>
               <button
                 onClick={async () => {
                   if (!confirm(`Mark all ${data.totals.confirmed} confirmed appointments as completed?`)) return;
-                  const res = await fetch(`/api/dashboard/appointments/complete-all?date=${selectedDate}&action=complete_all`, { method: 'POST' });
-                  // wait, is it /api/dashboard/appointments/bulk or complete_all? The original code had:
-                  // /api/dashboard/appointments/bulk?date=${selectedDate}&action=complete_all
-                  // Let's preserve the original endpoint URL!
                   const res2 = await fetch(`/api/dashboard/appointments/bulk?date=${selectedDate}&action=complete_all`, { method: 'POST' });
                   const json = await res2.json();
                   if (json.success) {
@@ -487,9 +481,9 @@ function AppointmentsContentInner() {
                     setData(d);
                   }
                 }}
-                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-green-50 dark:bg-green-950/20 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50 border border-green-200/50 dark:border-green-800 transition-all shrink-0 cursor-pointer active:scale-95"
+                className="h-8 px-3 text-xs font-medium rounded-lg bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/40 border border-green-200 dark:border-green-800 transition-colors cursor-pointer"
               >
-                ✓ Complete All
+                Complete All
               </button>
               <button
                 onClick={async () => {
@@ -502,27 +496,27 @@ function AppointmentsContentInner() {
                     setData(d);
                   }
                 }}
-                className="px-2.5 py-1 text-xs font-bold rounded-lg bg-red-50 dark:bg-red-955/20 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200/50 dark:border-red-800 transition-all shrink-0 cursor-pointer active:scale-95"
+                className="h-8 px-3 text-xs font-medium rounded-lg bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 border border-red-200 dark:border-red-800 transition-colors cursor-pointer"
               >
-                ✕ Cancel All
+                Cancel All
               </button>
             </div>
           )}
 
-          {/* Appointm          {/* Appointments Table - Desktop Only */}
-          <div className="hidden md:block bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
+          {/* Appointments Table - Desktop Only */}
+          <div className="hidden md:block bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[640px]">
                 <thead>
-                  <tr className="border-b border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-800/80">
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Patient</th>
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Phone</th>
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Location</th>
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Treatment</th>
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
-                    <th className="text-left px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Amount</th>
-                    <th className="text-right px-5 py-3.5 text-sm font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
+                  <tr className="border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/60">
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Time</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Patient</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Phone</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Location</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Treatment</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Status</th>
+                    <th className="text-left px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Amount</th>
+                    <th className="text-right px-4 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -615,7 +609,7 @@ function AppointmentsContentInner() {
                                 className="w-14 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 outline-none text-center" placeholder="T"
                                 onKeyDown={e => { if (e.key === 'Enter') handleInlineSave(a.id, 'treatment_charges', editValue.split(',')[1]) }} />
                               <input type="number" value={editValue.split(',')[2] || ''} onChange={e => setEditValue(`${editValue.split(',')[0] || ''},${editValue.split(',')[1] || ''},${e.target.value}`)}
-                                className="w-14 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-605 outline-none text-center" placeholder="M"
+                                className="w-14 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 outline-none text-center" placeholder="M"
                                 onKeyDown={e => { if (e.key === 'Enter') handleInlineSave(a.id, 'medicine_charges', editValue.split(',')[2]) }}
                                 onBlur={async () => {
                                   await handleInlineSave(a.id, 'consultation_fee', editValue.split(',')[0]);
@@ -630,42 +624,42 @@ function AppointmentsContentInner() {
                             </span>
                           )}
                         </td>
-                        <td className="px-5 py-4 text-right">
-                          <div className="flex gap-1 justify-end">
+                        <td className="px-4 py-3.5 text-right">
+                          <div className="flex gap-1.5 justify-end flex-wrap">
                             {a.status === 'confirmed' && a.arrival_status === 'scheduled' && (
                               <button onClick={() => handleArrivalChange(a.id, 'arrived')} disabled={!!arrivalUpdating}
-                                className="px-3 py-1.5 text-sm font-medium rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 transition-all disabled:opacity-50">
-                                📍 Arrived
+                                className="h-8 px-2.5 text-xs font-medium rounded-lg bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-900/50 border border-amber-200 dark:border-amber-800 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap">
+                                Arrived
                               </button>
                             )}
                             {a.status === 'confirmed' && a.arrival_status === 'arrived' && (
                               <button onClick={() => handleArrivalChange(a.id, 'called')} disabled={!!arrivalUpdating}
-                                className="px-3 py-1.5 text-sm font-medium rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition-all disabled:opacity-50">
-                                📞 Call
+                                className="h-8 px-2.5 text-xs font-medium rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap">
+                                Call In
                               </button>
                             )}
                             {a.status === 'confirmed' && (
                               <button onClick={() => setQuickCheckoutModal(a)}
-                                className="px-3 py-1.5 text-sm font-medium rounded-lg bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50 border border-emerald-200 dark:border-emerald-800 transition-all">
-                                ₹ Quick Checkout
-                              </button>
-                            )}
-                            {a.status === 'confirmed' && (
-                              <button onClick={() => handleStatusChange(a.id, 'no_show')} disabled={!!updating}
-                                className="px-3 py-1.5 text-sm font-medium rounded-lg bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50 border border-red-200 dark:border-red-800 transition-all disabled:opacity-50">
-                                ✕ No Show
+                                className="h-8 px-2.5 text-xs font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white transition-colors cursor-pointer whitespace-nowrap">
+                                Checkout
                               </button>
                             )}
                             {a.status === 'confirmed' && (
                               <button onClick={() => setRescheduleModal(a)} disabled={!!cancelUpdating}
-                                className="px-3 py-1.5 text-sm font-medium rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-900/50 border border-blue-200 dark:border-blue-800 transition-all disabled:opacity-50">
-                                ↻ Reschedule
+                                className="h-8 px-2.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap">
+                                Reschedule
+                              </button>
+                            )}
+                            {a.status === 'confirmed' && (
+                              <button onClick={() => handleStatusChange(a.id, 'no_show')} disabled={!!updating}
+                                className="h-8 px-2.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 border border-gray-200 dark:border-gray-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap">
+                                No Show
                               </button>
                             )}
                             {a.status === 'confirmed' && (
                               <button onClick={() => handleCancel(a.id)} disabled={!!cancelUpdating}
-                                className="px-3 py-1.5 text-sm font-medium rounded-lg bg-gray-50 dark:bg-gray-850 text-gray-600 dark:text-gray-405 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-700 hover:border-red-200 dark:hover:border-red-800 transition-all disabled:opacity-50">
-                                ✕ Cancel
+                                className="h-8 px-2.5 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-700 transition-colors disabled:opacity-50 cursor-pointer whitespace-nowrap">
+                                Cancel
                               </button>
                             )}
                             {a.status === 'completed' && (
@@ -717,7 +711,7 @@ function AppointmentsContentInner() {
           {/* Card list for Mobile/Tablet */}
           <div className="block md:hidden space-y-4">
             {(data?.appointments || []).length === 0 ? (
-              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-150/70 dark:border-gray-850 shadow-sm p-12 text-center">
+              <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-100/70 dark:border-gray-800 shadow-sm p-12 text-center">
                 <div className="w-16 h-16 bg-blue-50 dark:bg-blue-950/20 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-100 dark:border-blue-900/50">
                   <svg className="w-8 h-8 text-blue-500 dark:text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.75} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
@@ -735,7 +729,7 @@ function AppointmentsContentInner() {
                     const url = getVisitUrl(a);
                     if (url) { router.push(url); } else { showToast('This appointment cannot be edited from here.', 'info'); }
                   }}
-                  className={`bg-white dark:bg-gray-900 rounded-2xl border border-gray-150/70 dark:border-gray-850 shadow-sm p-4 space-y-3.5 transition-all active:scale-[0.99] hover:border-blue-200 dark:hover:border-blue-800 cursor-pointer ${
+                  className={`bg-white dark:bg-gray-900 rounded-2xl border border-gray-100/70 dark:border-gray-800 shadow-sm p-4 space-y-3.5 transition-all active:scale-[0.99] hover:border-blue-200 dark:hover:border-blue-800 cursor-pointer ${
                     updating === a.id ? 'opacity-50 pointer-events-none' : ''
                   }`}
                 >
@@ -757,12 +751,12 @@ function AppointmentsContentInner() {
 
                   {/* Patient Info */}
                   <div className="flex items-start gap-3.5 pt-1">
-                    <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-gray-50 dark:from-gray-800 dark:to-gray-905 flex items-center justify-center text-sm font-black text-blue-600 dark:text-blue-400 flex-shrink-0 shadow-sm border border-gray-200/50 dark:border-gray-750">
+                    <span className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-50 to-gray-50 dark:from-gray-800 dark:to-gray-900 flex items-center justify-center text-sm font-black text-blue-600 dark:text-blue-400 flex-shrink-0 shadow-sm border border-gray-200/50 dark:border-gray-700">
                       {(a.patient_name || 'P')[0].toUpperCase()}
                     </span>
                     <div className="flex-1 min-w-0">
                       {a.patient_id ? (
-                        <Link href={`/dashboard/patients/${a.patient_id}`} className="text-base font-bold text-gray-900 dark:text-gray-50 hover:text-blue-600 dark:hover:text-blue-450 hover:underline block truncate">
+                        <Link href={`/dashboard/patients/${a.patient_id}`} className="text-base font-bold text-gray-900 dark:text-gray-50 hover:text-blue-600 dark:hover:text-blue-400 hover:underline block truncate">
                           {a.patient_name || '—'}
                         </Link>
                       ) : (
@@ -772,7 +766,7 @@ function AppointmentsContentInner() {
                       {/* Sub-info: Phone & Location */}
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-1 text-xs text-gray-400 dark:text-gray-500">
                         <span className="flex items-center gap-1 font-medium">
-                          <PhoneIcon className="w-3.5 h-3.5 text-gray-450 dark:text-gray-500 shrink-0" />
+                          <PhoneIcon className="w-3.5 h-3.5 text-gray-400 dark:text-gray-500 shrink-0" />
                           <InlineEdit
                             appointmentId={a.id}
                             field="patient_phone"
@@ -797,7 +791,7 @@ function AppointmentsContentInner() {
                   </div>
 
                   {/* Treatments & Files */}
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-gray-100 dark:border-gray-850/60">
+                  <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-gray-100 dark:border-gray-800/60">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-[10px] uppercase tracking-wider text-gray-400 dark:text-gray-500 font-bold mr-0.5">Tx:</span>
                       <TreatmentPills appointment={a} />
@@ -825,13 +819,13 @@ function AppointmentsContentInner() {
                       {editing === `${a.id}::fees` ? (
                         <div className="flex gap-1 items-center mt-1">
                           <input type="number" value={editValue.split(',')[0] || ''} onChange={e => setEditValue(`${e.target.value},${editValue.split(',')[1] || ''},${editValue.split(',')[2] || ''}`)}
-                            className="w-11 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 outline-none text-center font-bold text-gray-800 dark:text-gray-150" placeholder="C"
+                            className="w-11 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 outline-none text-center font-bold text-gray-800 dark:text-gray-100" placeholder="C"
                             onKeyDown={e => { if (e.key === 'Enter') handleInlineSave(a.id, 'consultation_fee', editValue.split(',')[0]) }} />
                           <input type="number" value={editValue.split(',')[1] || ''} onChange={e => setEditValue(`${editValue.split(',')[0] || ''},${e.target.value},${editValue.split(',')[2] || ''}`)}
-                            className="w-11 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-605 outline-none text-center font-bold text-gray-800 dark:text-gray-150" placeholder="T"
+                            className="w-11 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 outline-none text-center font-bold text-gray-800 dark:text-gray-100" placeholder="T"
                             onKeyDown={e => { if (e.key === 'Enter') handleInlineSave(a.id, 'treatment_charges', editValue.split(',')[1]) }} />
                           <input type="number" value={editValue.split(',')[2] || ''} onChange={e => setEditValue(`${editValue.split(',')[0] || ''},${editValue.split(',')[1] || ''},${e.target.value}`)}
-                            className="w-11 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-605 outline-none text-center font-bold text-gray-800 dark:text-gray-150" placeholder="M"
+                            className="w-11 px-1 py-0.5 text-xs border border-blue-400 rounded bg-blue-50 dark:bg-blue-900/30 dark:border-blue-600 outline-none text-center font-bold text-gray-800 dark:text-gray-100" placeholder="M"
                             onKeyDown={e => { if (e.key === 'Enter') handleInlineSave(a.id, 'medicine_charges', editValue.split(',')[2]) }}
                             onBlur={async () => {
                               await handleInlineSave(a.id, 'consultation_fee', editValue.split(',')[0]);
@@ -851,7 +845,7 @@ function AppointmentsContentInner() {
                   </div>
 
                   {/* Actions Section */}
-                  <div className="flex flex-wrap gap-2.5 pt-3 border-t border-gray-100 dark:border-gray-850/60">
+                  <div className="flex flex-wrap gap-2.5 pt-3 border-t border-gray-100 dark:border-gray-800/60">
                     {a.status === 'confirmed' && a.arrival_status === 'scheduled' && (
                       <button onClick={() => handleArrivalChange(a.id, 'arrived')} disabled={!!arrivalUpdating}
                         className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-amber-50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-400 hover:bg-amber-100/50 border border-amber-200 dark:border-amber-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
@@ -860,7 +854,7 @@ function AppointmentsContentInner() {
                     )}
                     {a.status === 'confirmed' && a.arrival_status === 'arrived' && (
                       <button onClick={() => handleArrivalChange(a.id, 'called')} disabled={!!arrivalUpdating}
-                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-blue-50 dark:bg-blue-955/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100/50 border border-blue-200 dark:border-blue-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-blue-50 dark:bg-blue-950/20 text-blue-700 dark:text-blue-400 hover:bg-blue-100/50 border border-blue-200 dark:border-blue-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         📞 Call
                       </button>
                     )}
@@ -872,24 +866,24 @@ function AppointmentsContentInner() {
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => handleStatusChange(a.id, 'no_show')} disabled={!!updating}
-                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-red-50 dark:bg-red-955/20 text-red-700 dark:text-red-400 hover:bg-red-100/50 border border-red-200 dark:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="flex-1 min-w-[90px] py-2.5 text-xs font-bold rounded-xl bg-red-50 dark:bg-red-950/20 text-red-700 dark:text-red-400 hover:bg-red-100/50 border border-red-200 dark:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         ✕ No Show
                       </button>
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => setRescheduleModal(a)} disabled={!!cancelUpdating}
-                        className="flex-1 min-w-[95px] py-2.5 text-xs font-bold rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-750 border border-gray-200 dark:border-gray-700 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="flex-1 min-w-[95px] py-2.5 text-xs font-bold rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700 border border-gray-200 dark:border-gray-700 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         ↻ Reschedule
                       </button>
                     )}
                     {a.status === 'confirmed' && (
                       <button onClick={() => handleCancel(a.id)} disabled={!!cancelUpdating}
-                        className="flex-1 min-w-[85px] py-2.5 text-xs font-bold rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-650 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-700 hover:border-red-250/50 dark:hover:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
+                        className="flex-1 min-w-[85px] py-2.5 text-xs font-bold rounded-xl bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-950/20 hover:text-red-600 dark:hover:text-red-400 border border-gray-200 dark:border-gray-700 hover:border-red-200/50 dark:hover:border-red-800 active:scale-95 transition-all disabled:opacity-50 cursor-pointer text-center">
                         ✕ Cancel
                       </button>
                     )}
                     {a.status === 'completed' && (
-                      <div className="flex items-center gap-2.5 w-full justify-between bg-gray-50 dark:bg-gray-850/40 px-3.5 py-2.5 rounded-xl border border-gray-100 dark:border-gray-850">
+                      <div className="flex items-center gap-2.5 w-full justify-between bg-gray-50 dark:bg-gray-800/40 px-3.5 py-2.5 rounded-xl border border-gray-100 dark:border-gray-800">
                         <span className="text-xs text-green-600 dark:text-green-400 font-extrabold flex items-center gap-1.5">
                           ✓ Completed
                         </span>
@@ -923,10 +917,10 @@ function AppointmentsContentInner() {
                       </div>
                     )}
                     {a.status === 'no_show' && (
-                      <span className="w-full text-center py-2.5 text-xs font-extrabold text-red-650 dark:text-red-400 bg-red-50/50 dark:bg-red-950/20 rounded-xl border border-red-105 dark:border-red-900/50 uppercase tracking-wider">✕ No Show</span>
+                      <span className="w-full text-center py-2.5 text-xs font-extrabold text-red-600 dark:text-red-400 bg-red-50/50 dark:bg-red-950/20 rounded-xl border border-red-100 dark:border-red-900/50 uppercase tracking-wider">✕ No Show</span>
                     )}
                     {a.status === 'cancelled' && (
-                      <span className="w-full text-center py-2.5 text-xs font-extrabold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-750 line-through uppercase tracking-wider">Cancelled</span>
+                      <span className="w-full text-center py-2.5 text-xs font-extrabold text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 line-through uppercase tracking-wider">Cancelled</span>
                     )}
                   </div>
                 </div>

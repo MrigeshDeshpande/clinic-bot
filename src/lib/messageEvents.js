@@ -5,6 +5,7 @@ emitter.setMaxListeners(500);
 
 const MESSAGE_EVENT = 'new_message';
 const MANUAL_EVENT = 'manual_message';
+const ACTIVITY_EVENT = 'clinic_activity';
 
 export function notifyNewMessage(waId) {
   emitter.emit(MESSAGE_EVENT, waId);
@@ -22,4 +23,16 @@ export function notifyManualMessage(data) {
 export function onManualMessage(callback) {
   emitter.on(MANUAL_EVENT, callback);
   return () => emitter.off(MANUAL_EVENT, callback);
+}
+
+export function notifyActivity(activity) {
+  emitter.emit(ACTIVITY_EVENT, {
+    ...activity,
+    timestamp: activity?.timestamp || new Date().toISOString(),
+  });
+}
+
+export function onActivity(callback) {
+  emitter.on(ACTIVITY_EVENT, callback);
+  return () => emitter.off(ACTIVITY_EVENT, callback);
 }

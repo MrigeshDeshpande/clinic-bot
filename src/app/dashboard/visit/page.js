@@ -28,6 +28,7 @@ import AdviceCard from '@/components/visit/AdviceCard';
 import Findings from '@/components/visit/IntraOralFindings';
 import VisitSummary from '@/components/visit/VisitSummary';
 import ContextSidebar from '@/components/visit/ContextSidebar';
+import VoiceDictationBar from '@/components/visit/VoiceDictationBar';
 import WalkInDrawer from '@/components/visit/WalkInDrawer';
 import EditPatientDrawer from '@/components/visit/EditPatientDrawer';
 
@@ -178,7 +179,7 @@ function normalizeSex(sex) {
 export default function VisitPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900 flex items-center justify-center p-4">
+      <div className="bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
         <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading...</div>
       </div>
     }>
@@ -214,9 +215,11 @@ function VisitPageInner() {
   const [result, setResult] = useState(null);
   const [errors, setErrors] = useState({});
   const [searchResults, setSearchResults] = useState([]);
+  const [recentPatients, setRecentPatients] = useState([]);
   const [searchState, setSearchState] = useState('idle');
   const [uploadingMedia, setUploadingMedia] = useState(false);
   const [mediaFiles, setMediaFiles] = useState([]);
+  const [mediaTag, setMediaTag] = useState('');
   const [showCamera, setShowCamera] = useState(false);
   const [compiling, setCompiling] = useState(false);
   const [googleMapsUrl, setGoogleMapsUrl] = useState('');
@@ -225,6 +228,12 @@ function VisitPageInner() {
   const [reviewNotes, setReviewNotes] = useState('');
   const [savingRatings, setSavingRatings] = useState(false);
   const [showPreview, setShowPreview] = useState(false);
+  const [showLegend, setShowLegend] = useState(false);
+  const [activeDrawer, setActiveDrawer] = useState(null); // 'history' | 'followup' | null
+  const [historyModalTab, setHistoryModalTab] = useState('history'); // 'history' | 'billing'
+  const [followupModalTab, setFollowupModalTab] = useState('followup'); // 'followup' | 'files'
+  const [activeStep, setActiveStep] = useState(1); // 1: Chart & Examine | 2: Diagnose & Plan | 3: Prescribe & Finish
+  const [walkInPrefill, setWalkInPrefill] = useState({ name: '', phone: '' });
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [treatmentFavorites, setTreatmentFavorites] = useState([]);
   const [feeOverrides, setFeeOverrides] = useState({});
@@ -247,7 +256,7 @@ function VisitPageInner() {
   useEffect(() => {
     function onKey(e) {
       if (e.key === 'Escape') {
-        if (showPreview) { setShowPreview(false); setSidebarCollapsed(false); }
+        if (showPreview) { setShowPreview(false); }
         if (selectedTooth) { setSelectedTooth(null); }
       }
     }
@@ -498,6 +507,7 @@ function VisitPageInner() {
   const galleryInputRef = useRef(null);
   const formReadyRef = useRef(false);
   const queryRef = useRef('');
+  const searchCacheRef = useRef(new Map());
   const explicitMode = useRef(!!searchParams.get('mode'));
   const modeCorrected = useRef(false);
 
@@ -754,25 +764,56 @@ function VisitPageInner() {
       setSearchState('idle');
       return;
     }
-    setSearchResults([]);
     setSearchState('searching');
+    const cacheKey = query.toLowerCase();
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      setSearchResults(cached);
+      setSearchState(cached.length > 0 ? 'success' : 'empty');
+      return;
+    }
+    // Instant local match from preloaded recentPatients while server responds
+    const localMatches = (recentPatients || []).filter(p =>
+      (p.name || '').toLowerCase().includes(cacheKey) ||
+      (p.phone || '').includes(query)
+    );
+    if (localMatches.length > 0) {
+      setSearchResults(localMatches.slice(0, 10));
+    } else {
+      setSearchResults([]);
+    }
     const timer = setTimeout(async () => {
       try {
         const res = await fetch(`/api/dashboard/patients/search?q=${encodeURIComponent(query)}`, { signal: abort.signal });
         const data = await res.json();
         const results = data.patients || [];
+        searchCacheRef.current.set(cacheKey, results);
         if (queryRef.current !== query) return; // stale
         setSearchResults(results);
         setSearchState(results.length > 0 ? 'success' : 'empty');
       } catch (e) { if (e.name !== 'AbortError') setSearchState('idle'); }
-    }, 300);
+    }, 150);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [form.patientName, appointmentId]);
+  }, [form.patientName, appointmentId, recentPatients]);
 
   // Auto-highlight first result
   useEffect(() => {
     setHighlightedIndex(searchState === 'success' && searchResults.length > 0 ? 0 : -1);
   }, [searchResults, searchState]);
+
+  // Preload recent patients when opening /dashboard/visit directly
+  useEffect(() => {
+    if (appointmentId || patientProfile) return;
+    let cancelled = false;
+    fetchCached('/api/dashboard/patients')
+      .then(data => {
+        if (cancelled) return;
+        const list = data?.patients ?? data;
+        if (Array.isArray(list)) setRecentPatients(list.slice(0, 10));
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [appointmentId, patientProfile]);
 
   // ── Auto-save draft to localStorage ──
   useEffect(() => {
@@ -1032,12 +1073,12 @@ function VisitPageInner() {
           const profile = data.patient;
           setPatientProfile(profile);
           if (data.review_url) setGoogleMapsUrl(data.review_url);
-          if (profile.allergies !== undefined || profile.chronicConditions !== undefined || profile.bloodGroup !== undefined || profile.bp !== undefined || profile.weight !== undefined || profile.medications !== undefined || profile.habits !== undefined || profile.address !== undefined || profile.occupation !== undefined || profile.dental_history !== undefined || profile.family_history !== undefined) {
+          if (profile.allergies !== undefined || profile.chronic_conditions !== undefined || profile.chronicConditions !== undefined || profile.blood_group !== undefined || profile.bloodGroup !== undefined || profile.bp !== undefined || profile.weight !== undefined || profile.medications !== undefined || profile.habits !== undefined || profile.address !== undefined || profile.occupation !== undefined || profile.dental_history !== undefined || profile.family_history !== undefined) {
             setMedicalHistory(mh => ({
               ...mh,
               allergies: profile.allergies || '',
-              chronicConditions: profile.chronicConditions || '',
-              bloodGroup: profile.bloodGroup || '',
+              chronicConditions: profile.chronic_conditions ?? profile.chronicConditions ?? '',
+              bloodGroup: profile.blood_group ?? profile.bloodGroup ?? '',
               bp: profile.bp || '',
               weight: profile.weight || '',
               medications: profile.medications || '',
@@ -1370,6 +1411,7 @@ function VisitPageInner() {
           const formData = new FormData();
           formData.append('file', file);
           formData.append('appointmentId', targetAppointmentId);
+          if (mediaTag) formData.append('clinicalTag', mediaTag);
 
           const mediaRes = await apiFetch('/api/dashboard/media', {
             method: 'POST',
@@ -1626,6 +1668,7 @@ function VisitPageInner() {
     setPatientFamily([]);
     setMedicalHistory({ allergies: '', chronicConditions: '', bloodGroup: '', bp: '', weight: '', medications: '', habits: {}, address: '', occupation: '', dentalHistory: '', familyHistory: '' });
     setResult(null);
+    setActiveStep(1);
     setErrors({});
     setMediaFiles([]);
     setSymptomInput('');
@@ -1664,20 +1707,25 @@ function VisitPageInner() {
   // ── Mode A: No patient selected — Patient Selection ──
   if (!patientProfile && !appointmentId) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-8 md:p-12 max-w-lg w-full text-center shadow-lg">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/30 dark:to-emerald-800/30 mb-6">
-            <Stethoscope className="w-8 h-8 text-emerald-500 dark:text-emerald-400" />
+      <div className="space-y-6 pb-24 lg:pb-10">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800 pb-5">
+          <div>
+            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">New Visit</h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Select an existing patient or register a walk-in</p>
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Start Consultation</h2>
+          <button type="button" onClick={() => setShowWalkInDrawer(true)}
+            className="h-9 px-4 inline-flex items-center justify-center text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer whitespace-nowrap">
+            + Register Walk-in
+          </button>
+        </div>
 
-          {/* Patient search */}
-          <div className="relative mb-6">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 space-y-4">
+          <div className="relative">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
             <input type="text" value={form.patientName}
               onChange={e => setForm(f => ({ ...f, patientName: e.target.value }))}
-              placeholder="Search existing patient..."
-              className="w-full pl-10 pr-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all" />
+              placeholder="Search patient by name or phone..."
+              className="w-full h-10 pl-10 pr-3 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors" />
             {searchState === 'searching' && (
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
                 <div className="w-4 h-4 border-2 border-gray-200 border-t-blue-500 rounded-full animate-spin" />
@@ -1685,37 +1733,70 @@ function VisitPageInner() {
             )}
           </div>
 
-          {searchResults.length > 0 && (
-            <div className="mb-6 border border-gray-200 dark:border-gray-700 rounded-xl divide-y divide-gray-100 dark:divide-gray-800 max-h-[240px] overflow-y-auto text-left">
-              {searchResults.slice(0, 5).map(p => (
-                <button key={p.id} type="button" onClick={() => selectPatient(p)}
-                  className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-emerald-100 to-emerald-50 dark:from-emerald-900/30 dark:to-emerald-800/30 flex items-center justify-center text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
-                    {(p.name || '?')[0].toUpperCase()}
+          {(() => {
+            const query = (form.patientName || '').trim();
+            const list = query.length >= 2 ? searchResults : recentPatients;
+            const heading = query.length >= 2 ? 'Search Results' : 'Recent Patients';
+            if (list.length === 0) {
+              if (query.length >= 2 && searchState !== 'searching') {
+                const isDigits = /^\d{3,}$/.test(query);
+                return (
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-lg bg-blue-50/60 dark:bg-blue-950/20 border border-blue-200/70 dark:border-blue-800/50">
+                    <p className="text-xs text-gray-600 dark:text-gray-300">
+                      No patient found matching <span className="font-semibold text-gray-900 dark:text-gray-100">“{query}”</span>.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setWalkInPrefill(isDigits ? { name: '', phone: query } : { name: query, phone: '' });
+                        setShowWalkInDrawer(true);
+                      }}
+                      className="h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer shrink-0"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>Register walk-in “{query}”</span>
+                    </button>
                   </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{p.name}</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">{p.phone || ''}{p.phone && p.age ? ' · ' : ''}{p.age ? `${p.age} yrs` : ''}</p>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-3 mb-6">
-            <hr className="flex-1 border-gray-200 dark:border-gray-700" />
-            <span className="text-xs text-gray-400 dark:text-gray-500 font-medium">or</span>
-            <hr className="flex-1 border-gray-200 dark:border-gray-700" />
-          </div>
-
-          <button type="button" onClick={() => setShowWalkInDrawer(true)}
-            className="w-full py-2.5 text-sm font-semibold rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50 transition-all active:scale-[0.99]">
-            + Register Walk-in
-          </button>
+                );
+              }
+              return (
+                <p className="text-xs text-gray-400 dark:text-gray-500">
+                  Loading patients or click + Register Walk-in for a new patient.
+                </p>
+              );
+            }
+            return (
+              <div className="space-y-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-gray-400 dark:text-gray-500">{heading}</p>
+                <div className="border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-100 dark:divide-gray-800 overflow-hidden">
+                  {list.slice(0, 10).map(p => (
+                    <button key={p.id} type="button" onClick={() => selectPatient(p)}
+                      className="w-full text-left px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors flex items-center justify-between gap-3 cursor-pointer">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-xs font-semibold text-gray-700 dark:text-gray-200 shrink-0">
+                          {(p.name || '?')[0].toUpperCase()}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{p.name}</p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400">{p.phone || 'No phone'}{p.age ? ` · ${p.age} yrs` : ''}</p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-medium text-blue-600 dark:text-blue-400 shrink-0">Start Visit →</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
         </div>
 
         {showWalkInDrawer && (
-          <WalkInDrawer onComplete={handleWalkInComplete} onClose={() => setShowWalkInDrawer(false)} />
+          <WalkInDrawer
+            initialName={walkInPrefill.name}
+            initialPhone={walkInPrefill.phone}
+            onComplete={(p) => { setWalkInPrefill({ name: '', phone: '' }); return handleWalkInComplete(p); }}
+            onClose={() => { setShowWalkInDrawer(false); setWalkInPrefill({ name: '', phone: '' }); }}
+          />
         )}
       </div>
     );
@@ -1724,12 +1805,12 @@ function VisitPageInner() {
   // ── Result (post-save) Screen ──
   if (result) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900 flex items-center justify-center p-4">
-        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-8 md:p-12 max-w-lg w-full text-center shadow-lg transition-colors duration-200">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-gradient-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/30 dark:to-emerald-800/30 mb-6">
-            <ClipboardCheck className="w-10 h-10 text-emerald-500 dark:text-emerald-400" />
+      <div className="flex items-center justify-center py-10 px-4">
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-6 md:p-8 max-w-lg w-full text-center transition-colors duration-200">
+          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 mb-4">
+            <ClipboardCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
           </div>
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">{isEdit ? 'Visit Updated Successfully' : 'Visit Logged Successfully'}</h2>
+          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1.5">{isEdit ? 'Visit Updated Successfully' : 'Visit Logged Successfully'}</h2>
           <div className="text-gray-500 dark:text-gray-400 text-sm mb-6 space-y-1">
             <p><span className="font-medium text-gray-700 dark:text-gray-300">{result.patient_name}</span> — {result.treatment}</p>
           </div>
@@ -1932,7 +2013,7 @@ function VisitPageInner() {
     );
   }
   const toothChartProps = { diagnosisOptions, form, stableSetSelectedTooth, selectedTooth, handleQuickDiagnosis, handleToothEntryUpdate, appointmentId, appointmentMeta };
-  const mediaProps = { fileInputRef, handleMediaUpload, uploadingMedia, setShowCamera, galleryInputRef, mediaFiles, getFilePreview, getFileIcon, removeMediaFile };
+  const mediaProps = { fileInputRef, handleMediaUpload, uploadingMedia, setShowCamera, galleryInputRef, mediaFiles, getFilePreview, getFileIcon, removeMediaFile, mediaTag, setMediaTag };
   const currentAppointmentMedia = Array.isArray(appointmentMeta?.chit_media) ? appointmentMeta.chit_media : [];
   const previousVisitMediaGroups = (patientVisits || [])
     .filter(visit => visit.id !== appointmentId && Array.isArray(visit.chit_media) && visit.chit_media.length > 0)
@@ -1957,12 +2038,14 @@ function VisitPageInner() {
 
   const SECTIONS = {
     chiefComplaint: () => (
-      <div className="border-b border-gray-200 dark:border-gray-700 pb-4 mb-6">
-        <h3 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Chief Complaint</h3>
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-4">
+        <label className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+          Chief Complaint
+        </label>
         <textarea value={form.chiefComplaint} onChange={e => setForm(f => ({ ...f, chiefComplaint: e.target.value }))}
-          rows={Math.min(4, Math.max(2, (form.chiefComplaint || '').split('\n').length))}
-          className="w-full px-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-base leading-7 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-orange-200 dark:focus:ring-orange-800 focus:border-orange-400 dark:focus:border-orange-500 transition-all resize-none placeholder-gray-400"
-          placeholder="Chief Complaint — e.g. Pt complains of pain in upper left back tooth region, since 4 days." />
+          rows={Math.min(3, Math.max(1, (form.chiefComplaint || '').split('\n').length))}
+          className="w-full px-3 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm leading-6 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors resize-none placeholder-gray-400"
+          placeholder="e.g. Pain in upper left back tooth region since 4 days..." />
       </div>
     ),
 
@@ -1988,7 +2071,7 @@ function VisitPageInner() {
               )}
             </button>
             {showMedicalSummary && (
-              <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-850 pt-3">
+              <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-800 pt-3">
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
                   {medicalHistory.allergies && (
                     <div className="bg-red-50/50 dark:bg-red-950/10 p-2.5 rounded-lg border border-red-100/50 dark:border-red-900/20">
@@ -2048,7 +2131,7 @@ function VisitPageInner() {
               )}
             </button>
             {showDentalSummary && (
-              <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-850 pt-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
+              <div className="px-4 pb-4 border-t border-gray-100 dark:border-gray-800 pt-3 text-sm text-gray-700 dark:text-gray-300 leading-relaxed">
                 {medicalHistory.dentalHistory}
               </div>
             )}
@@ -2237,7 +2320,21 @@ function VisitPageInner() {
     },
 
     toothGridLegend: () => (
-      <ToothGridLegend toothData={form.toothDiagnoses} />
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl">
+        <button
+          type="button"
+          onClick={() => setShowLegend(s => !s)}
+          className="w-full px-4 py-2.5 flex items-center justify-between text-left cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-xl transition-colors"
+        >
+          <span className="text-xs font-medium text-gray-600 dark:text-gray-300">Chart Legend &amp; Tooth Indicators</span>
+          <span className="text-[11px] text-blue-600 dark:text-blue-400 font-medium">{showLegend ? 'Hide' : 'Show'}</span>
+        </button>
+        {showLegend && (
+          <div className="px-4 pb-4 pt-2 border-t border-gray-100 dark:border-gray-800">
+            <ToothGridLegend toothData={form.toothDiagnoses} />
+          </div>
+        )}
+      </div>
     ),
 
     attachments: () => (
@@ -2249,8 +2346,10 @@ function VisitPageInner() {
       />
     ),
 
-    contextSidebar: () => (
+    contextSidebar: (sectionFilter = 'all') => (
       <ContextSidebar
+        sectionFilter={sectionFilter}
+        appointmentId={appointmentId}
         patientProfile={patientProfile}
         patientVisits={patientVisits}
         medicalHistory={medicalHistory}
@@ -2301,40 +2400,68 @@ function VisitPageInner() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900">
-      <div className="p-3 pb-24 lg:pb-3">
+    <div className="pb-24 lg:pb-10">
+      <div>
         {/* ── Title Bar — patient context + persistent primary action ── */}
-        <div className="sticky top-14 md:top-0 z-20 -mx-3 px-3 py-2 mb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur border-b border-gray-200/60 dark:border-gray-800/60">
-          <div className="flex items-center gap-2 md:gap-3">
+        <div className="pb-4 mb-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-800">
+          <div className="flex items-center gap-3">
             {appointmentId && (
-              <button onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')} className="p-1.5 md:p-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors">
+              <button onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')} className="w-9 h-9 inline-flex items-center justify-center rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
                 <ArrowLeft className="w-4 h-4 text-gray-500 dark:text-gray-400" />
               </button>
             )}
-            <div className="p-2 md:p-3 rounded-xl md:rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50 shrink-0">
-              <Stethoscope className="w-5 h-5 md:w-6 md:h-6 text-white" />
+            <div>
+              <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
+                {visitMode === VISIT_MODES.EDIT_COMPLETED_VISIT
+                  ? 'Edit Visit'
+                  : appointmentId
+                    ? 'Patient Visit'
+                    : 'New Walk-in Visit'}
+              </h1>
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Clinical record, dental chart &amp; prescription</p>
             </div>
-            <h1 className="text-xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">
-              {visitMode === VISIT_MODES.EDIT_COMPLETED_VISIT
-                ? 'Edit Visit'
-                : appointmentId
-                  ? 'Patient Visit'
-                  : 'New Walk-in Visit'}
-            </h1>
           </div>
-          <div className="flex items-center gap-2 md:gap-3 justify-end">
+          <div className="flex flex-wrap items-center gap-2 justify-end">
             {formDirty && (
-              <span className="px-2.5 py-1 rounded-full text-[11px] md:text-xs font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 border border-amber-200 dark:border-amber-700 flex items-center gap-1">
+              <span className="h-7 px-2.5 rounded-md text-xs font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-700 inline-flex items-center gap-1.5">
                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                 Unsaved
               </span>
             )}
+            <button
+              type="button"
+              onClick={() => setActiveDrawer(d => d === 'history' ? null : 'history')}
+              className={`h-9 px-3 text-xs font-medium rounded-lg border transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeDrawer === 'history'
+                  ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white'
+                  : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
+              }`}
+            >
+              History &amp; Billing
+              {(medicalHistory?.allergies || medicalHistory?.chronicConditions) && (
+                <span className="w-2 h-2 rounded-full bg-red-500" title="Medical alert" />
+              )}
+              {totalFees > 0 && (
+                <span className="text-[11px] opacity-75">· ₹{totalFees.toLocaleString('en-IN')}</span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveDrawer(d => d === 'followup' ? null : 'followup')}
+              className={`h-9 px-3 text-xs font-medium rounded-lg border transition-colors inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                activeDrawer === 'followup'
+                  ? 'bg-gray-900 text-white border-gray-900 dark:bg-white dark:text-gray-900 dark:border-white'
+                  : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
+              }`}
+            >
+              Follow-up &amp; Files
+            </button>
             <button type="button"
-              onClick={() => { const next = !showPreview; setShowPreview(next); setSidebarCollapsed(next); }}
-              className={`px-3 py-1.5 md:px-4 md:py-2 text-[11px] md:text-xs font-medium rounded-xl border transition-all active:scale-95 flex items-center gap-1 ${
+              onClick={() => setShowPreview(s => !s)}
+              className={`h-9 px-3 text-xs font-medium rounded-lg border transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                 showPreview
-                  ? 'bg-blue-500 text-white border-blue-500 hover:bg-blue-600 shadow-sm'
-                  : 'bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 border-gray-200 dark:border-gray-700 hover:border-blue-300 dark:hover:border-blue-600 hover:text-blue-600 dark:hover:text-blue-400'
+                  ? 'bg-blue-600 text-white border-blue-600 hover:bg-blue-700'
+                  : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800'
               }`}>
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
@@ -2346,7 +2473,7 @@ function VisitPageInner() {
               type="submit"
               form="visit-form"
               disabled={submitting}
-              className="px-4 py-2 md:px-5 md:py-2.5 text-xs md:text-sm font-semibold rounded-xl bg-gray-900 text-white hover:bg-gray-800 disabled:bg-gray-400 disabled:cursor-not-allowed dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100 transition-colors active:scale-[0.98]"
+              className="h-9 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors cursor-pointer whitespace-nowrap"
             >
               {submitting ? 'Saving...' : getVisitModeLabel(visitMode)}
             </button>
@@ -2384,102 +2511,154 @@ function VisitPageInner() {
             </div>
           )}
 
-          <div className="grid grid-cols-1 lg:grid-cols-16 gap-6 items-start">
+          <div className="space-y-5">
+              <VoiceDictationBar
+                onApply={(parsed) => {
+                  setForm(f => {
+                    let nextTeeth = [...f.toothDiagnoses];
+                    for (const t of parsed.teeth) {
+                      nextTeeth = [...nextTeeth.filter(x => x.tooth !== t.tooth), t];
+                    }
+                    const nextMeds = parsed.medicines.length > 0
+                      ? [...f.medicines.filter(m => m.name), ...parsed.medicines]
+                      : f.medicines;
+                    const nextNotes = parsed.notes
+                      ? (f.notes ? `${f.notes}\n${parsed.notes}` : parsed.notes)
+                      : f.notes;
+                    return {
+                      ...f,
+                      toothDiagnoses: nextTeeth,
+                      medicines: nextMeds,
+                      notes: nextNotes,
+                    };
+                  });
+                  if (parsed.teeth.length > 0) {
+                    setSelectedTooth(parsed.teeth[0].tooth);
+                  }
+                  showToast('Voice dictation applied to chart', 'success');
+                }}
+              />
 
-            {/* ── Clinical Pane (Left) — lg:col-span-12 ── */}
-            <div className="lg:col-span-12 space-y-6">
-
-              {/* ── Patient Context Card ── */}
+              {/* ── Patient Context Card (Full-width compact header) ── */}
               {patientProfile && (
-                <div className="border border-gray-200 dark:border-gray-700 rounded-2xl bg-white dark:bg-gray-900 p-4 shadow-sm">
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-                    {/* Top Row: Avatar + Main Info */}
-                    <div className="flex items-center gap-3 md:gap-4">
-                      <div className="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-100 to-emerald-50 dark:from-emerald-900/30 dark:to-emerald-800/30 flex items-center justify-center text-lg font-bold text-emerald-700 dark:text-emerald-300 shrink-0">
+                <div className="border border-gray-200 dark:border-gray-800 rounded-xl bg-white dark:bg-gray-900 p-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    {/* Left: Avatar + Name + Clean Inline Demographics */}
+                    <div className="flex items-start sm:items-center gap-3 min-w-0">
+                      <div className="w-10 h-10 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-sm font-semibold text-gray-700 dark:text-gray-200 shrink-0">
                         {(patientProfile.name || form.patientName || '?')[0].toUpperCase()}
                       </div>
                       <div className="min-w-0">
-                        <h2 className="text-lg font-extrabold text-gray-900 dark:text-gray-100 truncate">
-                          {patientProfile.name || form.patientName}
-                        </h2>
-                        <div className="flex items-center gap-2 mt-0.5 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
-                          {(form.patientAge || patientProfile.age) && (
-                            <span>
-                              {form.patientAge || patientProfile.age} yrs · {form.patientSex || patientProfile.sex || '—'}
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 truncate">
+                            {patientProfile.name || form.patientName}
+                          </h2>
+                          {patientProfile.blood_group && (
+                            <span className="px-1.5 py-0.5 bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 rounded text-[11px] font-semibold leading-none">
+                              {patientProfile.blood_group}
                             </span>
                           )}
-                          <span>·</span>
-                          <span className="font-mono">
-                            {patientProfile.phone || form.patientPhone || 'No phone'}
-                          </span>
+                          {medicalHistory?.allergies && (
+                            <span className="px-2 py-0.5 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800 rounded-md text-[11px] font-semibold leading-tight">
+                              Allergy: {medicalHistory.allergies}
+                            </span>
+                          )}
+                          {medicalHistory?.chronicConditions && (
+                            <span className="px-2 py-0.5 bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-md text-[11px] font-medium leading-tight">
+                              {medicalHistory.chronicConditions}
+                            </span>
+                          )}
                         </div>
+                        {(() => {
+                          const ageVal = form.patientAge || patientProfile.age;
+                          const sexVal = form.patientSex || patientProfile.sex;
+                          const phoneVal = patientProfile.phone || form.patientPhone;
+                          const metaItems = [
+                            ageVal ? `${ageVal} yrs` : null,
+                            sexVal || null,
+                            phoneVal || 'No phone',
+                            patientProfile.location || null,
+                            patientProfile.occupation || null,
+                            patientProfile.address || null,
+                            patientProfile.created_at ? `Since ${patientProfile.created_at.slice(0, 10)}` : null,
+                          ].filter(Boolean);
+                          return (
+                            <div className="flex items-center gap-x-2 gap-y-0.5 mt-0.5 text-xs text-gray-500 dark:text-gray-400 flex-wrap">
+                              {metaItems.map((item, idx) => (
+                                <Fragment key={idx}>
+                                  {idx > 0 && <span className="text-gray-300 dark:text-gray-700">·</span>}
+                                  <span
+                                    className={
+                                      item === (phoneVal || 'No phone')
+                                        ? 'font-mono'
+                                        : item === patientProfile.address
+                                          ? 'max-w-[200px] truncate'
+                                          : ''
+                                    }
+                                    title={item === patientProfile.address ? patientProfile.address : undefined}
+                                  >
+                                    {item}
+                                  </span>
+                                </Fragment>
+                              ))}
+                            </div>
+                          );
+                        })()}
                       </div>
                     </div>
 
-                    {/* Bottom Details Row (Stacks on mobile, aligns right/left on desktop) */}
-                    <div className="flex-1 sm:ml-auto">
-                      <div className="flex flex-wrap gap-1.5 text-xs text-gray-500 dark:text-gray-400 bg-gray-50/50 dark:bg-gray-800/30 p-2 sm:p-0 rounded-xl border border-gray-100 dark:border-gray-800/50 sm:border-none">
-                        {patientProfile.location && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800/60 rounded-md">📍 {patientProfile.location}</span>
-                        )}
-                        {patientProfile.occupation && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800/60 rounded-md">💼 {patientProfile.occupation}</span>
-                        )}
-                        {patientProfile.blood_group && (
-                          <span className="px-2 py-0.5 bg-red-50 dark:bg-red-950/20 text-red-600 dark:text-red-400 rounded-md font-medium">🩸 {patientProfile.blood_group}</span>
-                        )}
-                        {patientProfile.address && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800/60 rounded-md max-w-[200px] truncate" title={patientProfile.address}>🏠 {patientProfile.address}</span>
-                        )}
-                        {patientProfile.created_at && (
-                          <span className="px-2 py-0.5 bg-gray-100 dark:bg-gray-800/60 rounded-md text-[10px] text-gray-400 dark:text-gray-500">Since {patientProfile.created_at?.slice(0, 10)}</span>
-                        )}
-                      </div>
+                    {/* Right: Consistent Compact Action Toolbar */}
+                    <div className="flex items-center gap-2 flex-wrap shrink-0">
+                      <button type="button" onClick={() => setShowEditDrawer(true)}
+                        className="h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                        <Pencil className="w-3.5 h-3.5 shrink-0" />
+                        <span>Edit Profile</span>
+                      </button>
+                      {!appointmentId && (
+                        <>
+                          <button type="button" onClick={() => setShowWalkInDrawer(true)}
+                            className="h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/30 transition-colors cursor-pointer">
+                            <Plus className="w-3.5 h-3.5 shrink-0" />
+                            <span>New Walk-in</span>
+                          </button>
+                          <button type="button" onClick={() => {
+                            const nextOpen = !showPatientSearch;
+                            setShowPatientSearch(nextOpen);
+                            setForm(f => ({ ...f, patientName: nextOpen ? '' : (patientProfile?.name || '') }));
+                          }}
+                            className={`h-8 px-3 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
+                              showPatientSearch
+                                ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300'
+                                : 'border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800'
+                            }`}>
+                            <Search className="w-3.5 h-3.5 shrink-0" />
+                            <span>{showPatientSearch ? 'Cancel Search' : 'Change Patient'}</span>
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <div className="flex flex-col sm:flex-row gap-2 mt-3 pt-3 border-t border-gray-100 dark:border-gray-800">
-                    <button type="button" onClick={() => setShowEditDrawer(true)}
-                      className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-blue-100 dark:border-blue-900/30 bg-blue-50/30 dark:bg-blue-900/10 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-all active:scale-95 w-full sm:w-auto">
-                      <Pencil className="w-3.5 h-3.5 shrink-0" />
-                      <span>Edit Profile</span>
-                    </button>
-                    {!appointmentId && (
-                      <>
-                        <button type="button" onClick={() => setShowWalkInDrawer(true)}
-                          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-emerald-100 dark:border-emerald-900/30 bg-emerald-50/30 dark:bg-emerald-900/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 transition-all active:scale-95 w-full sm:w-auto">
-                          <Plus className="w-3.5 h-3.5 shrink-0" />
-                          <span>New Walk-in</span>
-                        </button>
-                        <button type="button" onClick={() => {
-                          setShowPatientSearch(s => !s);
-                          if (!showPatientSearch) setForm(f => ({ ...f, patientName: '' }));
-                        }}
-                          className="flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-semibold rounded-xl border border-violet-100 dark:border-violet-900/30 bg-violet-50/30 dark:bg-violet-900/10 text-violet-600 dark:text-violet-400 hover:bg-violet-50 dark:hover:bg-violet-900/20 transition-all active:scale-95 w-full sm:w-auto">
-                          <Search className="w-3.5 h-3.5 shrink-0" />
-                          <span>{showPatientSearch ? 'Cancel Search' : 'Change Patient'}</span>
-                        </button>
-                      </>
-                    )}
-                  </div>
                   {showPatientSearch && (
-                    <div className="mt-3 relative">
-                      <input type="text" value={form.patientName}
-                        onChange={e => setForm(f => ({ ...f, patientName: e.target.value }))}
-                        placeholder="Search patient by name or phone..."
-                        className="w-full pl-9 pr-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all placeholder-gray-400"
-                        autoFocus />
-                      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 relative">
+                      <div className="relative">
+                        <input type="text" value={form.patientName}
+                          onChange={e => setForm(f => ({ ...f, patientName: e.target.value }))}
+                          placeholder="Search patient by name or phone..."
+                          className="w-full h-9 pl-9 pr-3 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors placeholder-gray-400"
+                          autoFocus />
+                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
+                      </div>
                       {searchResults.length > 0 && form.patientName.trim().length >= 2 && (
-                        <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-lg z-50 max-h-[200px] overflow-y-auto">
+                        <div className="absolute left-0 right-0 top-full mt-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-50 max-h-[200px] overflow-y-auto divide-y divide-gray-100 dark:divide-gray-800">
                           {searchResults.slice(0, 5).map((p) => (
                             <button key={p.id} type="button"
-                              className="w-full text-left px-4 py-2.5 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-center gap-3"
+                              className="w-full text-left px-3.5 py-2 text-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors flex items-center gap-3 cursor-pointer"
                               onClick={() => { setAppointmentId(null); setAppointmentMeta(null); selectPatient(p); setShowPatientSearch(false); }}>
-                              <span className="w-7 h-7 rounded-full bg-gradient-to-br from-emerald-100 to-emerald-50 dark:from-emerald-900/30 dark:to-emerald-800/30 flex items-center justify-center text-xs font-semibold text-emerald-700 dark:text-emerald-300 shrink-0">
+                              <span className="w-7 h-7 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-xs font-semibold text-gray-700 dark:text-gray-200 shrink-0">
                                 {(p.name || '?')[0].toUpperCase()}
                               </span>
                               <span className="font-medium text-gray-900 dark:text-gray-100 truncate">{p.name}</span>
-                              <span className="text-gray-400 shrink-0 text-xs">{p.phone || ''}</span>
+                              <span className="text-gray-400 shrink-0 text-xs font-mono ml-auto">{p.phone || ''}</span>
                             </button>
                           ))}
                         </div>
@@ -2489,23 +2668,338 @@ function VisitPageInner() {
                 </div>
               )}
 
-              {leftSections.map(section => (
-                <Fragment key={section.id}>
-                  {SECTIONS[section.id]?.()}
-                </Fragment>
-              ))}
-            </div>
+              {/* ── Non-blocking 3-Step Clinical Flow ── */}
+              {(() => {
+                const chartedCount = (form.toothDiagnoses || []).filter(e => e.diagnoses?.length > 0 || e.treatment).length;
+                const hasDiagnosisOrPlan = Boolean(form.diagnosis?.trim() || form.diagnosisSelected?.length > 0 || chartedCount > 0 || selectedTreatments?.length > 0);
+                const rxCount = (form.medicines || []).length;
+                const hasFinishContent = Boolean(rxCount > 0 || form.adviceSelected?.length > 0 || form.followUpDate);
 
-            {/* ── Context Sidebar (Right) — lg:col-span-4, sticky ── */}
-            <div className="lg:col-span-4 sticky top-20 self-start space-y-4">
-              {rightSections.map(section => (
-                <Fragment key={section.id}>
-                  {SECTIONS[section.id]?.()}
-                </Fragment>
-              ))}
-            </div>
+                const enabledIds = new Set(leftSections.map(s => s.id));
+                const step1RightIds = new Set(['findings', 'examination']);
+                const step1RightSections = leftSections.filter(s => step1RightIds.has(s.id));
+
+                const steps = [
+                  { id: 1, label: 'Chart & Examine', badge: chartedCount > 0 ? `${chartedCount}` : null },
+                  { id: 2, label: 'Diagnose & Plan', badge: hasDiagnosisOrPlan ? '✓' : null },
+                  { id: 3, label: 'Prescribe & Finish', badge: rxCount > 0 ? `${rxCount}` : (hasFinishContent ? '✓' : null) },
+                ];
+
+                return (
+                  <div className="space-y-4">
+                    {/* Step Switcher Bar */}
+                    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
+                      {steps.map((step) => {
+                        const isActive = activeStep === step.id;
+                        return (
+                          <button
+                            key={step.id}
+                            type="button"
+                            onClick={() => setActiveStep(step.id)}
+                            className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                              isActive
+                                ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
+                            }`}
+                          >
+                            <span className={`w-5 h-5 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                              isActive
+                                ? 'bg-white/20 text-white dark:bg-gray-900/15 dark:text-gray-900'
+                                : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                            }`}>
+                              {step.id}
+                            </span>
+                            <span className="truncate">{step.label}</span>
+                            {step.badge && (
+                              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                                isActive
+                                  ? 'bg-blue-500 text-white dark:bg-blue-600'
+                                  : 'bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-300'
+                              }`}>
+                                {step.badge}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Step 1: Chart & Examine */}
+                    {activeStep === 1 && (
+                      <div className="space-y-4">
+                        {enabledIds.has('chiefComplaint') && SECTIONS.chiefComplaint?.()}
+                        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                          <div className="xl:col-span-7 space-y-4">
+                            {enabledIds.has('toothChart') && SECTIONS.toothChart?.()}
+                          </div>
+                          <div className="xl:col-span-5 space-y-4">
+                            {step1RightSections.map(section => (
+                              <Fragment key={section.id}>
+                                {SECTIONS[section.id]?.()}
+                              </Fragment>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 2: Diagnose & Plan */}
+                    {activeStep === 2 && (
+                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                        <div className="xl:col-span-6 space-y-4">
+                          {enabledIds.has('overallDiagnosis') && SECTIONS.overallDiagnosis?.()}
+                        </div>
+                        <div className="xl:col-span-6 space-y-4">
+                          {enabledIds.has('treatmentPlan') && SECTIONS.treatmentPlan?.()}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step 3: Prescribe & Finish */}
+                    {activeStep === 3 && (
+                      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+                        <div className="xl:col-span-7 space-y-4">
+                          {enabledIds.has('prescription') && SECTIONS.prescription?.()}
+                        </div>
+                        <div className="xl:col-span-5 space-y-4">
+                          {enabledIds.has('advice') && SECTIONS.advice?.()}
+                          <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-4 space-y-3">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                                Follow-up
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => { setHistoryModalTab('billing'); setActiveDrawer('history'); }}
+                                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                              >
+                                Billing{totalFees > 0 ? ` (₹${totalFees.toLocaleString('en-IN')})` : ''} →
+                              </button>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                              <input
+                                type="date"
+                                value={form.followUpDate}
+                                onChange={e => setForm(f => ({ ...f, followUpDate: e.target.value }))}
+                                className="px-2.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                              />
+                              <input
+                                type="text"
+                                value={form.followUpInstructions}
+                                onChange={e => setForm(f => ({ ...f, followUpInstructions: e.target.value }))}
+                                placeholder="Follow-up instructions..."
+                                className="sm:col-span-2 px-2.5 py-2 text-xs bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 placeholder-gray-400"
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Step Footer Navigation */}
+                    <div className="flex items-center justify-between pt-2 border-t border-gray-200 dark:border-gray-800">
+                      <div>
+                        {activeStep > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setActiveStep(s => Math.max(1, s - 1))}
+                            className="h-9 px-3.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                          >
+                            ← Back
+                          </button>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {activeStep < 3 ? (
+                          <button
+                            type="button"
+                            onClick={() => setActiveStep(s => Math.min(3, s + 1))}
+                            className="h-9 px-4 text-xs font-semibold rounded-lg bg-gray-900 hover:bg-gray-800 dark:bg-white dark:hover:bg-gray-100 text-white dark:text-gray-900 transition-colors cursor-pointer"
+                          >
+                            Next: {activeStep === 1 ? 'Diagnose & Plan' : 'Prescribe & Finish'} →
+                          </button>
+                        ) : (
+                          <button
+                            type="submit"
+                            form="visit-form"
+                            disabled={submitting}
+                            className="h-9 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors cursor-pointer"
+                          >
+                            {submitting ? 'Saving...' : getVisitModeLabel(visitMode)}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
           </div>
         </form>
+
+        {/* Centered Modal: History & Billing (separate from Follow-up & Files) */}
+        {activeDrawer === 'history' && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+            <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setActiveDrawer(null)} />
+            <div
+              className="relative w-full max-w-2xl max-h-[90dvh] bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl flex flex-col overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="px-5 pt-4 pb-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shrink-0 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">History &amp; Billing</h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawer(null)}
+                    className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80">
+                  <button
+                    type="button"
+                    onClick={() => setHistoryModalTab('history')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      historyModalTab === 'history'
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    <span>History &amp; Medical</span>
+                    {(medicalHistory?.allergies || medicalHistory?.chronicConditions) && (
+                      <span className="w-2 h-2 rounded-full bg-red-500" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHistoryModalTab('billing')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      historyModalTab === 'billing'
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    <span>Billing</span>
+                    {totalFees > 0 && (
+                      <span className="text-[10px] opacity-75">· ₹{totalFees.toLocaleString('en-IN')}</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="p-5 overflow-y-auto flex-1 space-y-4">
+                {SECTIONS.contextSidebar?.(historyModalTab)}
+              </div>
+              <div className="px-5 py-3 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer(null)}
+                  className="h-8 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Centered Modal: Follow-up & Files (separate from History & Billing) */}
+        {activeDrawer === 'followup' && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+            <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setActiveDrawer(null)} />
+            <div
+              className="relative w-full max-w-2xl max-h-[90dvh] bg-gray-50 dark:bg-gray-950 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl flex flex-col overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="px-5 pt-4 pb-3 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800 shrink-0 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Follow-up &amp; Files</h3>
+                  <button
+                    type="button"
+                    onClick={() => setActiveDrawer(null)}
+                    className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80">
+                  <button
+                    type="button"
+                    onClick={() => setFollowupModalTab('followup')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      followupModalTab === 'followup'
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    <span>Follow-up</span>
+                    {form.followUpDate && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold leading-none">
+                        ✓
+                      </span>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setFollowupModalTab('files')}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                      followupModalTab === 'files'
+                        ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    <span>Files &amp; Attachments</span>
+                    {mediaFiles.length > 0 && (
+                      <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold leading-none">
+                        {mediaFiles.length}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
+              <div className="p-5 overflow-y-auto flex-1 space-y-4">
+                {followupModalTab === 'followup' ? (
+                  <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-4 space-y-3">
+                    <span className="block text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                      Next Follow-up
+                    </span>
+                    <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Follow-up Date</label>
+                        <input
+                          type="date"
+                          value={form.followUpDate}
+                          onChange={e => setForm(f => ({ ...f, followUpDate: e.target.value }))}
+                          className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Instructions</label>
+                        <textarea
+                          rows={3}
+                          value={form.followUpInstructions}
+                          onChange={e => setForm(f => ({ ...f, followUpInstructions: e.target.value }))}
+                          placeholder="Follow-up instructions..."
+                          className="w-full px-3 py-2 text-sm bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 placeholder-gray-400 resize-none"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  SECTIONS.attachments?.()
+                )}
+              </div>
+              <div className="px-5 py-3 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setActiveDrawer(null)}
+                  className="h-8 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Mobile Sticky Bottom Bar — always available, including walk-ins */}
         <div className="fixed bottom-0 left-0 right-0 lg:hidden bg-white/95 dark:bg-gray-900/95 backdrop-blur-md border-t border-gray-200/80 dark:border-gray-800/80 px-4 py-3 flex items-center justify-between z-30 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] pb-safe-bottom">
@@ -2520,7 +3014,7 @@ function VisitPageInner() {
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => { const next = !showPreview; setShowPreview(next); setSidebarCollapsed(next); }}
+              onClick={() => setShowPreview(s => !s)}
               className={`p-2.5 rounded-xl border transition-all active:scale-95 flex items-center justify-center ${
                 showPreview
                   ? 'bg-blue-500 border-blue-500 text-white shadow-sm'
@@ -2546,14 +3040,20 @@ function VisitPageInner() {
 
         {/* ── Overlays ── */}
         {showPreview && (
-          <div className="fixed right-0 top-14 z-40 h-[calc(100vh-3.5rem)]">
-            <PrescriptionPreview
-              form={form}
-              patientProfile={patientProfile}
-              treatmentFees={treatmentFees}
-              consultationFee={consultationFee}
-              onClose={() => { setShowPreview(false); setSidebarCollapsed(false); }}
-            />
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+            <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setShowPreview(false)} />
+            <div
+              className="relative w-full max-w-[796px] h-[90dvh] rounded-2xl shadow-2xl overflow-hidden bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
+              <PrescriptionPreview
+                form={form}
+                patientProfile={patientProfile}
+                treatmentFees={treatmentFees}
+                consultationFee={consultationFee}
+                onClose={() => setShowPreview(false)}
+              />
+            </div>
           </div>
         )}
         {showCamera && (
@@ -2563,7 +3063,12 @@ function VisitPageInner() {
           />
         )}
         {showWalkInDrawer && (
-          <WalkInDrawer onComplete={handleWalkInComplete} onClose={() => setShowWalkInDrawer(false)} />
+          <WalkInDrawer
+            initialName={walkInPrefill.name}
+            initialPhone={walkInPrefill.phone}
+            onComplete={(p) => { setWalkInPrefill({ name: '', phone: '' }); return handleWalkInComplete(p); }}
+            onClose={() => { setShowWalkInDrawer(false); setWalkInPrefill({ name: '', phone: '' }); }}
+          />
         )}
         {showEditDrawer && (
           <EditPatientDrawer patientProfile={patientProfile} onClose={() => setShowEditDrawer(false)} showToast={showToast} onSaved={(updated) => {
@@ -2592,12 +3097,16 @@ function VisitPageInner() {
           }} />
         )}
 
-        {/* ── Per-Tooth Side Panel ── */}
+        {/* ── Per-Tooth Centered Modal ── */}
         {selectedTooth && (
-          <div className="fixed inset-0 z-50 flex justify-end">
-            <div className="fixed inset-0 bg-black/25" onClick={handleToothClose} />
-            <div className="relative w-full max-w-md bg-white dark:bg-gray-900 shadow-2xl border-l border-gray-200 dark:border-gray-700 overflow-y-auto">
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+            <div className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={handleToothClose} />
+            <div
+              className="relative w-full max-w-xl max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col"
+              onClick={e => e.stopPropagation()}
+            >
               <PerToothDiagnosisPanel
+                key={selectedTooth}
                 toothNumber={selectedTooth}
                 currentEntry={selectedToothEntry}
                 diagnosisOptions={diagnosisOptions}

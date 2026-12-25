@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { createFamilyMember, normalizePhone } from '@/db/repositories/patientRepository';
+import { getInverseRelationship, normalizeRelationshipType } from '@/lib/familyUtils';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 
@@ -7,8 +9,14 @@ export async function GET(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
     const sql = getSql();
     const { id } = await params;
+
+    const currentRows = await sql`
+      SELECT id, phone FROM patients WHERE id = ${id} LIMIT 1
+    `;
+    const cleanPhone = currentRows[0]?.phone ? normalizePhone(currentRows[0].phone) : null;
 
     const relationships = await sql`
       SELECT
@@ -19,14 +27,42 @@ export async function GET(req, { params }) {
         p.age,
         p.sex,
         p.phone,
-        p.created_at
+        p.created_at,
+        FALSE AS shared_phone_only
       FROM patient_relationships pr
       JOIN patients p ON p.id = pr.related_patient_id
       WHERE pr.patient_id = ${id}
       ORDER BY pr.created_at ASC
     `;
 
-    return NextResponse.json({ family: sanitizeResponse(relationships || []) });
+    // Also include any other patients sharing the exact same phone number
+    let sharedPhoneMembers = [];
+    if (cleanPhone) {
+      const linkedIds = new Set(relationships.map(r => r.id));
+      const samePhone = await sql`
+        SELECT id, name, age, sex, phone, created_at
+        FROM patients
+        WHERE phone = ${cleanPhone} AND id <> ${id}
+        ORDER BY created_at ASC
+      `;
+      sharedPhoneMembers = samePhone
+        .filter(p => !linkedIds.has(p.id))
+        .map(p => ({
+          relationship_id: null,
+          relationship_type: 'other',
+          id: p.id,
+          name: p.name,
+          age: p.age,
+          sex: p.sex,
+          phone: p.phone,
+          created_at: p.created_at,
+          shared_phone_only: true,
+        }));
+    }
+
+    return NextResponse.json({
+      family: sanitizeResponse([...(relationships || []), ...sharedPhoneMembers]),
+    });
   } catch (error) {
     logger.error('PATIENT_FAMILY_ERROR', { params, error: error.message });
     return jsonError(error);
@@ -37,39 +73,66 @@ export async function POST(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
-    const { relatedPatientId, relationshipType } = body;
+    const { relatedPatientId, relationshipType, createNew, name, age, sex } = body;
 
-    if (!relatedPatientId) {
-      return NextResponse.json({ error: 'relatedPatientId is required' }, { status: 400 });
+    const type = normalizeRelationshipType(relationshipType);
+    const inverseType = getInverseRelationship(type);
+
+    let targetId = relatedPatientId;
+
+    if (createNew) {
+      if (!name || !name.trim()) {
+        return NextResponse.json({ error: 'Member name is required' }, { status: 400 });
+      }
+      const primaryRows = await sql`
+        SELECT id, phone, wa_id, location FROM patients WHERE id = ${id} LIMIT 1
+      `;
+      if (primaryRows.length === 0) {
+        return NextResponse.json({ error: 'Primary patient not found' }, { status: 404 });
+      }
+      const primary = primaryRows[0];
+      const newMember = await createFamilyMember({
+        name: name.trim(),
+        age: age ? parseInt(age, 10) : null,
+        sex: sex || null,
+        phone: primary.phone,
+        waId: primary.wa_id || (primary.phone ? `91${normalizePhone(primary.phone)}` : null),
+        location: primary.location || null,
+      });
+      if (!newMember) {
+        return NextResponse.json({ error: 'Failed to create family member' }, { status: 500 });
+      }
+      targetId = newMember.id;
+    } else {
+      if (!targetId) {
+        return NextResponse.json({ error: 'relatedPatientId is required' }, { status: 400 });
+      }
+      if (targetId === id) {
+        return NextResponse.json({ error: 'Cannot link a patient to themselves' }, { status: 400 });
+      }
+
+      const patients = await sql`
+        SELECT id FROM patients WHERE id IN (${id}, ${targetId}) LIMIT 2
+      `;
+      if (patients.length !== 2) {
+        return NextResponse.json({ error: 'One or both patients not found' }, { status: 404 });
+      }
     }
-    if (relatedPatientId === id) {
-      return NextResponse.json({ error: 'Cannot link a patient to themselves' }, { status: 400 });
-    }
 
-    // Verify both patients exist
-    const patients = await sql`
-      SELECT id FROM patients WHERE id IN (${id}, ${relatedPatientId}) LIMIT 2
-    `;
-    if (patients.length !== 2) {
-      return NextResponse.json({ error: 'One or both patients not found' }, { status: 404 });
-    }
-
-    const validTypes = ['spouse', 'child', 'parent', 'sibling', 'guardian', 'other'];
-    const type = validTypes.includes(relationshipType) ? relationshipType : 'other';
-
-    // Also create the reverse relationship so it shows on both profiles
+    // Create bidirectional relationships with proper inverse type
     await sql`
       INSERT INTO patient_relationships (patient_id, related_patient_id, relationship_type)
-      VALUES (${id}, ${relatedPatientId}, ${type})
-      ON CONFLICT (patient_id, related_patient_id) DO NOTHING
+      VALUES (${id}, ${targetId}, ${type})
+      ON CONFLICT (patient_id, related_patient_id) DO UPDATE SET relationship_type = EXCLUDED.relationship_type
     `;
     await sql`
       INSERT INTO patient_relationships (patient_id, related_patient_id, relationship_type)
-      VALUES (${relatedPatientId}, ${id}, ${type})
-      ON CONFLICT (patient_id, related_patient_id) DO NOTHING
+      VALUES (${targetId}, ${id}, ${inverseType})
+      ON CONFLICT (patient_id, related_patient_id) DO UPDATE SET relationship_type = EXCLUDED.relationship_type
     `;
 
     const created = await sql`
@@ -81,10 +144,11 @@ export async function POST(req, { params }) {
         p.age,
         p.sex,
         p.phone,
-        p.created_at
+        p.created_at,
+        FALSE AS shared_phone_only
       FROM patient_relationships pr
       JOIN patients p ON p.id = pr.related_patient_id
-      WHERE pr.patient_id = ${id} AND pr.related_patient_id = ${relatedPatientId}
+      WHERE pr.patient_id = ${id} AND pr.related_patient_id = ${targetId}
       LIMIT 1
     `;
 

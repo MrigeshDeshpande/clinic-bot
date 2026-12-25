@@ -473,14 +473,15 @@ export default function SettingsPage() {
 
   function renderTabButton(tab) {
     const Icon = tab.icon;
+    const isActive = activeTab === tab.id;
     return (
       <button key={tab.id} onClick={() => setActiveTab(tab.id)}
-        className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl transition-all ${
-          activeTab === tab.id
-            ? 'bg-emerald-50 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 border border-transparent'
+        className={`flex items-center justify-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+          isActive
+            ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+            : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
         }`}>
-        <Icon className="w-4 h-4" />
+        <Icon className="w-3.5 h-3.5" />
         {tab.label}
       </button>
     );
@@ -502,27 +503,22 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900 flex items-center justify-center">
+      <div className="bg-gray-50 dark:bg-gray-950 flex items-center justify-center">
         <div className="animate-pulse text-gray-400 dark:text-gray-500 text-sm">Loading settings...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900">
-      <div className="p-5 md:p-7 lg:p-10 max-w-5xl mx-auto">
-        <div className="flex items-center gap-4 mb-6">
-          <div className="p-3 rounded-2xl bg-gradient-to-br from-gray-700 to-gray-900 shadow-lg">
-            <Settings className="w-6 h-6 text-white" />
-          </div>
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Settings</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Customize clinic info, doctor details, prescription design & checklists</p>
-          </div>
+    <div className="bg-gray-50 dark:bg-gray-950">
+      <div className="max-w-5xl mx-auto space-y-6 pb-10">
+        <div className="border-b border-gray-200 dark:border-gray-800 pb-5">
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Settings</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Customize clinic info, doctor details, prescription design &amp; checklists</p>
         </div>
 
-        {/* Tabs */}
-        <div className="flex flex-wrap gap-2 mb-6">
+        {/* Segmented Tabs */}
+        <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex flex-wrap gap-1.5">
           {TABS.map(renderTabButton)}
         </div>
 

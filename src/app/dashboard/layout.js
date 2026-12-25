@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useState, useEffect, useRef, createContext, useContext } from 'react';
 import dynamic from 'next/dynamic';
-import { LayoutDashboard, CalendarDays, Users, BarChart3, PenSquare, ClipboardList, Star, CalendarOff, Bell, Settings, Sun, Moon, X, Menu, FileSearch } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, Users, UserPlus, Image as ImageIcon, BarChart3, PenSquare, ClipboardList, Star, CalendarOff, Bell, Settings, Sun, Moon, X, Menu, Building2 } from 'lucide-react';
 
 const NotificationPanel = dynamic(() => import('@/components/NotificationPanel'), { ssr: false });
 
@@ -16,29 +16,24 @@ export const SidebarContext = createContext();
 
 const NAV_GROUPS = [
   {
-    label: 'MAIN',
+    label: 'CLINIC',
     items: [
       { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
       { href: '/dashboard/appointments', label: 'Appointments', icon: CalendarDays },
       { href: '/dashboard/patients', label: 'Patients', icon: Users },
+      { href: '/dashboard/families', label: 'Family Accounts', icon: UserPlus },
+      { href: '/dashboard/queue', label: 'Queue Board', icon: ClipboardList },
       { href: '/dashboard/stats', label: 'Statistics', icon: BarChart3 },
-      { href: '/dashboard/visit', label: 'New Visit', icon: PenSquare },
     ],
   },
   {
     label: 'OPERATIONS',
     items: [
-      { href: '/dashboard/queue', label: 'Queue Board', icon: ClipboardList },
+      { href: '/dashboard/my-clinic', label: 'My Clinic', icon: Building2 },
       { href: '/dashboard/schedule', label: 'Schedule', icon: CalendarOff },
-      { href: '/dashboard/feedback', label: 'Patient Reviews', icon: Star },
       { href: '/dashboard/due-reminders', label: 'Due Reminders', icon: Bell },
-      { href: '/dashboard/extractions', label: 'Extractions', icon: FileSearch },
-    ],
-  },
-  {
-    label: 'SYSTEM',
-    items: [
-      { href: '/dashboard/settings', label: 'Settings', icon: Settings },
+      { href: '/dashboard/media', label: 'Shared Media', icon: ImageIcon },
+      { href: '/dashboard/feedback', label: 'Patient Reviews', icon: Star },
     ],
   },
 ];
@@ -120,7 +115,7 @@ function GlobalSearch() {
           onChange={e => { setQuery(e.target.value); if (e.target.value.length < 2) { setResults([]); } }}
           onFocus={() => results.length > 0 && setOpen(true)}
           placeholder="Search patients..."
-          className="w-full pl-9 pr-10 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 focus:bg-white dark:focus:bg-gray-800 focus:border-gray-300 dark:focus:border-gray-600 focus:ring-2 focus:ring-gray-100 dark:focus:ring-gray-700 outline-none text-sm text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 transition-all duration-200"
+          className="w-full h-9 pl-9 pr-10 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 focus:bg-white dark:focus:bg-gray-800 focus:border-gray-300 dark:focus:border-gray-600 focus:ring-2 focus:ring-blue-500/20 outline-none text-sm text-gray-700 dark:text-gray-300 placeholder-gray-400 dark:placeholder-gray-500 transition-all duration-200"
         />
         <kbd className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-xs font-medium text-gray-400 dark:text-gray-500 bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 px-1.5 py-0.5 rounded leading-none">
           ⌘K
@@ -154,46 +149,53 @@ function GlobalSearch() {
   );
 }
 
-function SidebarContent({ pathname, onNavClick }) {
+function SidebarContent({ pathname, onNavClick, mobile = false }) {
   const router = useRouter();
   const { sidebarCollapsed: collapsed, setSidebarCollapsed } = useContext(SidebarContext);
 
-  async function handleLogout() {
-    await fetch('/api/dashboard/logout', { method: 'POST' });
-    router.push('/dashboard/login');
-  }
-
   return (
     <>
-      {/* Logo */}
-      <div className={`${collapsed ? 'flex justify-center py-3 border-b border-gray-100 dark:border-gray-800' : 'p-4 md:p-6 border-b border-gray-100 dark:border-gray-800'}`}>
-        <Link href="/dashboard" onClick={onNavClick} className={`flex items-center ${collapsed ? '' : 'gap-3'}`}>
-          <div className="w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0">
-            <Image src="/logo1.png" alt="Shri Balaji Dental Clinic" width={28} height={28} className="w-7 h-7 rounded-lg object-contain" />
+      {/* Logo + Sidebar Collapse Icon */}
+      <div className={`${collapsed ? 'flex flex-col items-center gap-2 py-3 border-b border-gray-100 dark:border-gray-800' : 'px-4 min-h-14 py-2 flex items-center justify-between gap-2 border-b border-gray-100 dark:border-gray-800'}`}>
+        <Link href="/dashboard" onClick={onNavClick} className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
+          <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0">
+            <Image src="/logo1.png" alt="Shri Balaji Advanced Dental Care & Implant Center" width={28} height={28} className="w-7 h-7 rounded-lg object-contain" />
           </div>
           {!collapsed && (
-            <div>
-              <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm leading-tight">Shri Balaji</p>
-              <p className="text-xs text-gray-400 dark:text-gray-500">Dental Clinic</p>
+            <div className="min-w-0">
+              <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm leading-tight">
+                Shri Balaji
+              </p>
+              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight">
+                Advanced Dental Care &amp; Implant Center
+              </p>
             </div>
           )}
         </Link>
+        <button
+          type="button"
+          onClick={() => setSidebarCollapsed(!collapsed)}
+          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          className="hidden md:inline-flex flex-shrink-0 items-center justify-center w-7 h-7 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors text-sm font-bold cursor-pointer"
+        >
+          {collapsed ? '»' : '«'}
+        </button>
       </div>
 
-      {/* Search */}
-      {!collapsed && (
-        <div className="px-4 py-3">
+      {/* Mobile-only Search inside Drawer */}
+      {mobile && (
+        <div className="px-3 pt-3 pb-1 md:hidden">
           <GlobalSearch />
         </div>
       )}
 
       {/* Navigation */}
-      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-1.5 py-3 space-y-5' : 'px-3 pb-4'}`}>
+      <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-1.5 py-3 space-y-5' : 'px-3 py-4'}`}>
         {NAV_GROUPS.map((group, gi) => (
           <div key={group.label}>
             {!collapsed && gi > 0 && <div className="mt-4" />}
             {!collapsed && (
-              <p className="px-3.5 pb-1 text-xs uppercase tracking-widest text-gray-400 dark:text-gray-500 font-semibold select-none">
+              <p className="px-3.5 pb-1 text-[11px] uppercase tracking-widest text-gray-400 dark:text-gray-500 font-semibold select-none">
                 {group.label}
               </p>
             )}
@@ -232,44 +234,36 @@ function SidebarContent({ pathname, onNavClick }) {
           </div>
         ))}
       </nav>
-
-      {/* Notifications */}
-      <div className={collapsed ? 'border-t border-gray-100 dark:border-gray-800 flex justify-center py-2' : 'px-3'}>
-        <NotificationPanel compact={collapsed} />
-      </div>
-
-      {/* Bottom section */}
-      <div className={`border-t border-gray-100 dark:border-gray-800 ${collapsed ? 'py-2 flex flex-col items-center gap-1' : 'p-4 space-y-1'}`}>
-        <ThemeToggle compact={collapsed} />
-        <button
-          onClick={handleLogout}
-          title={collapsed ? 'Logout' : undefined}
-          className={`flex items-center rounded-xl transition-all ${
-            collapsed
-              ? 'w-10 h-10 justify-center text-gray-400 dark:text-gray-500 hover:text-red-500 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
-              : 'gap-3 px-3.5 py-2.5 w-full text-sm font-medium text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20'
-          }`}
-        >
-          <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-          </svg>
-          {!collapsed && 'Logout'}
-        </button>
-        <button
-          onClick={() => setSidebarCollapsed(!collapsed)}
-          className={`flex items-center rounded-xl transition-all ${
-            collapsed
-              ? 'w-10 h-10 justify-center text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300'
-              : 'gap-2 px-3.5 py-2.5 w-full text-sm font-medium text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-600 dark:hover:text-gray-300'
-          }`}
-          title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-        >
-          <svg className={`w-4 h-4 transition-transform duration-200 ${collapsed ? '' : 'rotate-180'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-          </svg>
-          {!collapsed && <span className="text-xs">Collapse</span>}
-        </button>
-      </div>
+      {/* Mobile-only Settings & Logout inside Drawer */}
+      {mobile && (
+        <div className="md:hidden border-t border-gray-100 dark:border-gray-800 p-3 space-y-1">
+          <Link
+            href="/dashboard/settings"
+            onClick={onNavClick}
+            className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
+              pathname === '/dashboard/settings'
+                ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
+                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+            Settings
+          </Link>
+          <button
+            type="button"
+            onClick={async () => {
+              await fetch('/api/dashboard/logout', { method: 'POST' });
+              router.push('/dashboard/login');
+            }}
+            className="flex items-center gap-3 px-3.5 py-2 w-full rounded-xl text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+          >
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            Logout
+          </button>
+        </div>
+      )}
     </>
   );
 }
@@ -372,12 +366,23 @@ export default function DashboardLayout({ children }) {
               <Menu className="w-5 h-5" />
             </button>
             <Link href="/dashboard" className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-md flex items-center justify-center">
-              <Image src="/logo1.png" alt="Shri Balaji Dental Clinic" width={28} height={28} className="w-7 h-7 rounded-md object-contain" />
-            </div>
+              <div className="w-7 h-7 rounded-md flex items-center justify-center">
+                <Image src="/logo1.png" alt="Shri Balaji Advanced Dental Care & Implant Center" width={28} height={28} className="w-7 h-7 rounded-md object-contain" />
+              </div>
               <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Shri Balaji</span>
             </Link>
-            <ThemeToggle compact />
+            <div className="flex items-center gap-1">
+              <Link
+                href="/dashboard/visit"
+                title="New Visit"
+                className="h-8 px-2.5 inline-flex items-center gap-1 rounded-lg bg-blue-600 text-white text-xs font-semibold"
+              >
+                <PenSquare className="w-3.5 h-3.5" />
+                <span>Visit</span>
+              </Link>
+              <NotificationPanel compact placement="bottom-right" />
+              <ThemeToggle compact />
+            </div>
           </div>
 
           {/* Mobile Sidebar Drawer */}
@@ -400,24 +405,72 @@ export default function DashboardLayout({ children }) {
                     <X className="w-4 h-4" />
                   </button>
                 </div>
-                <SidebarContent pathname={pathname} onNavClick={() => setSidebarOpen(false)} />
+                <SidebarContent pathname={pathname} onNavClick={() => setSidebarOpen(false)} mobile />
               </div>
             </div>
           </div>
 
           {/* Desktop Sidebar */}
-          <aside className={`hidden md:flex fixed left-0 top-0 h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shadow-sm z-10 flex-col transition-all duration-300 ${sidebarCollapsed ? 'w-16 overflow-hidden' : 'w-64'}`}>
+          <aside className={`hidden md:flex fixed left-0 top-0 h-full bg-white dark:bg-gray-900 border-r border-gray-200 dark:border-gray-800 shadow-sm z-10 flex-col transition-all duration-300 ${sidebarCollapsed ? 'w-16 overflow-hidden' : 'w-80'}`}>
             <div className="flex-1 flex flex-col">
               <SidebarContent pathname={pathname} />
             </div>
           </aside>
 
-          {/* Main Content */}
-          <main className={`pt-14 md:pt-0 p-4 md:p-8 min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'md:ml-16' : 'md:ml-64'}`}>
-            <div className="animate-fade-in mx-auto">
-              {children}
-            </div>
-          </main>
+          {/* Content Area (Top Navbar + Main) */}
+          <div className={`min-h-screen transition-all duration-300 ${sidebarCollapsed ? 'md:ml-16' : 'md:ml-80'}`}>
+            {/* Desktop Top Navbar */}
+            <header className="hidden md:flex sticky top-0 z-20 h-14 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-6 lg:px-10 items-center justify-between gap-4">
+              <div className="flex-1 max-w-xl">
+                <GlobalSearch />
+              </div>
+              <div className="flex items-center gap-2">
+                <Link
+                  href="/dashboard/visit"
+                  className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                    pathname === '/dashboard/visit'
+                      ? 'bg-blue-700 text-white'
+                      : 'bg-blue-600 hover:bg-blue-700 text-white'
+                  }`}
+                >
+                  <PenSquare className="w-3.5 h-3.5" />
+                  <span>New Visit</span>
+                </Link>
+                <NotificationPanel compact placement="bottom-right" />
+                <ThemeToggle compact />
+                <Link
+                  href="/dashboard/settings"
+                  title="Settings"
+                  className={`p-2 rounded-xl transition-colors ${
+                    pathname === '/dashboard/settings'
+                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-200'
+                  }`}
+                >
+                  <Settings className="w-4 h-4" />
+                </Link>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await fetch('/api/dashboard/logout', { method: 'POST' });
+                    router.push('/dashboard/login');
+                  }}
+                  title="Logout"
+                  className="p-2 rounded-xl text-gray-400 dark:text-gray-500 hover:text-red-600 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors cursor-pointer"
+                >
+                  <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                  </svg>
+                </button>
+              </div>
+            </header>
+
+            <main className="pt-20 md:pt-6 px-4 sm:px-6 md:px-10 pb-12">
+              <div className="animate-fade-in max-w-[1440px] mx-auto">
+                {children}
+              </div>
+            </main>
+          </div>
         </div>
         <Toasts toasts={toasts} removeToast={removeToast} />
       </ToastContext.Provider>

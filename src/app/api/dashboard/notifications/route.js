@@ -2,65 +2,50 @@ import { NextResponse } from 'next/server';
 import { getSql } from '@/db/pool';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
+import { getClinicDateStr } from '@/lib/clinicTime';
 
 export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
     const sql = getSql();
-    const now = new Date();
-    const today = now.toISOString().slice(0, 10);
-    const hourAgo = new Date(now);
-    hourAgo.setHours(now.getHours() - 1);
-    const hourAgoStr = hourAgo.toISOString();
-    const nextHour = new Date(now);
-    nextHour.setHours(now.getHours() + 1);
-    const nextHourStr = nextHour.toISOString();
+    const today = getClinicDateStr();
 
-    const [todayAppts, newPatients, pendingCallbacks, recentCancellations, upcomingAppts] = await Promise.all([
+    const [whatsappMessages, unpaidPatients, overdueFollowups] = await Promise.all([
       sql`
-        SELECT COUNT(*)::int AS count
-        FROM appointments
-        WHERE date = ${today}::date AND status IN ('confirmed', 'completed')
-      `.then(r => r[0]?.count || 0),
+        SELECT m.id, m.wa_id, m.created_at,
+               p.id AS patient_id, COALESCE(p.name, s.profile_name, m.wa_id) AS patient_name
+        FROM messages m
+        LEFT JOIN patients p ON (p.wa_id = m.wa_id OR p.phone = m.wa_id OR p.phone = RIGHT(REGEXP_REPLACE(m.wa_id, '\D', '', 'g'), 10))
+        LEFT JOIN sessions s ON m.session_id = s.id
+        WHERE m.role = 'user'
+          AND m.created_at > NOW() - INTERVAL '7 days'
+        ORDER BY m.created_at DESC
+        LIMIT 100
+      `.catch(() => []),
       sql`
-        SELECT COUNT(*)::int AS count
-        FROM patients
-        WHERE created_at::date = ${today}::date
-      `.then(r => r[0]?.count || 0),
-      sql`
-        SELECT f.id, f.wa_id, f.comment, a.patient_name, f.created_at
-        FROM feedback f
-        LEFT JOIN appointments a ON f.appointment_id = a.id
-        WHERE f.callback = TRUE
-        ORDER BY f.created_at DESC
-        LIMIT 5
-      `,
-      sql`
-        SELECT a.id, a.patient_name, a.time, a.updated_at
+        SELECT a.id, a.patient_id, a.patient_name, a.date,
+               GREATEST(0, COALESCE(a.consultation_fee, 0) + COALESCE(a.treatment_charges, 0) + COALESCE(a.medicine_charges, 0) - COALESCE(a.paid_amount, 0)) AS balance_due
         FROM appointments a
-        WHERE a.date = ${today}::date AND a.status = 'cancelled'
+        WHERE a.status = 'completed'
+          AND (COALESCE(a.consultation_fee, 0) + COALESCE(a.treatment_charges, 0) + COALESCE(a.medicine_charges, 0) - COALESCE(a.paid_amount, 0)) > 0
         ORDER BY a.updated_at DESC
-        LIMIT 5
-      `,
+        LIMIT 15
+      `.catch(() => []),
       sql`
-        SELECT a.id, a.patient_name, a.time, a.treatment
+        SELECT a.id, a.patient_id, a.patient_name, a.follow_up_date
         FROM appointments a
-        WHERE a.date = ${today}::date
-          AND a.status = 'confirmed'
-          AND a.time >= ${now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}
-          AND a.time <= ${nextHour.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })}
-        ORDER BY a.time ASC
-        LIMIT 5
-      `,
+        WHERE a.follow_up_status = 'pending'
+          AND a.follow_up_date <= ${today}::date
+        ORDER BY a.follow_up_date ASC
+        LIMIT 15
+      `.catch(() => []),
     ]);
 
     return NextResponse.json({
-      todayAppointments: todayAppts,
-      newPatients,
-      pendingCallbacks: sanitizeResponse(pendingCallbacks || []),
-      recentCancellations: sanitizeResponse(recentCancellations || []),
-      upcomingAppointments: sanitizeResponse(upcomingAppts || []),
+      whatsappMessages: sanitizeResponse(whatsappMessages || []),
+      unpaidPatients: sanitizeResponse(unpaidPatients || []),
+      overdueFollowups: sanitizeResponse(overdueFollowups || []),
     });
   } catch (error) {
     logger.error('NOTIFICATIONS_FETCH_ERROR', { error: error.message });

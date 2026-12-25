@@ -1,4 +1,4 @@
-import { onManualMessage } from '@/lib/messageEvents';
+import { onManualMessage, onActivity } from '@/lib/messageEvents';
 import { checkRateLimit } from '@/lib/apiAuth';
 
 export const dynamic = 'force-dynamic';
@@ -11,8 +11,12 @@ export async function GET(req) {
     start(controller) {
       controller.enqueue('data: connected\n\n');
 
-      const unsub = onManualMessage((data) => {
-        controller.enqueue(`data: ${JSON.stringify(data)}\n\n`);
+      const unsubManual = onManualMessage((data) => {
+        controller.enqueue(`data: ${JSON.stringify({ kind: 'manual_message', ...data })}\n\n`);
+      });
+
+      const unsubActivity = onActivity((data) => {
+        controller.enqueue(`data: ${JSON.stringify({ kind: 'activity', ...data })}\n\n`);
       });
 
       const keepalive = setInterval(() => {
@@ -20,7 +24,8 @@ export async function GET(req) {
       }, 15000);
 
       req.signal.addEventListener('abort', () => {
-        unsub();
+        unsubManual();
+        unsubActivity();
         clearInterval(keepalive);
       });
     },

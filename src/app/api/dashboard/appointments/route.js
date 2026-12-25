@@ -66,20 +66,28 @@ export async function POST(req) {
       } else {
         const ageVal = patientAge ? parseInt(patientAge, 10) : null;
         const normalizedNewPhone = normalizePhone(patientPhone);
-        const cols = ['name', 'phone', 'wa_id'];
-        const vals = [patientName, normalizedNewPhone, patientPhone];
-        const placeholders = ['$1', '$2', '$3'];
-        let idx = 4;
-        if (ageVal) { cols.push('age'); vals.push(ageVal); placeholders.push(`$${idx++}`); }
-        if (patientSex) { cols.push('sex'); vals.push(patientSex); placeholders.push(`$${idx++}`); }
-        const created = await sql.unsafe(
-          `INSERT INTO patients (${cols.join(', ')})
-           VALUES (${placeholders.join(', ')})
-           ON CONFLICT (phone) DO UPDATE SET name = EXCLUDED.name
-           RETURNING id`,
-          vals
-        );
-        if (created && created.length > 0) patientId = created[0].id;
+        const existingByPhone = await findPatientByPhone(normalizedNewPhone);
+        if (existingByPhone) {
+          await sql`
+            UPDATE patients SET name = COALESCE(NULLIF(${patientName}, ''), name), updated_at = NOW()
+            WHERE id = ${existingByPhone.id}
+          `;
+          patientId = existingByPhone.id;
+        } else {
+          const cols = ['name', 'phone', 'wa_id'];
+          const vals = [patientName, normalizedNewPhone, patientPhone];
+          const placeholders = ['$1', '$2', '$3'];
+          let idx = 4;
+          if (ageVal) { cols.push('age'); vals.push(ageVal); placeholders.push(`$${idx++}`); }
+          if (patientSex) { cols.push('sex'); vals.push(patientSex); placeholders.push(`$${idx++}`); }
+          const created = await sql.unsafe(
+            `INSERT INTO patients (${cols.join(', ')})
+             VALUES (${placeholders.join(', ')})
+             RETURNING id`,
+            vals
+          );
+          if (created && created.length > 0) patientId = created[0].id;
+        }
       }
     }
 

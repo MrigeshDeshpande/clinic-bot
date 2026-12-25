@@ -332,7 +332,7 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
                       >
                         <span className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-extrabold transition-all tracking-wider uppercase leading-none shadow-sm ${
                           isMobile 
-                            ? 'bg-gray-150/90 dark:bg-gray-800/90 text-gray-500 dark:text-gray-400 border border-gray-205 dark:border-gray-700/60 scale-95' 
+                            ? 'bg-gray-100/90 dark:bg-gray-800/90 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700/60 scale-95' 
                             : 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200/50 dark:border-teal-900/50'
                         }`}>
                           <Plus className="w-3 h-3" /> Book
@@ -347,7 +347,7 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
                       >
                         <span className={`flex items-center gap-1.5 px-3 py-1 rounded-xl text-[10px] font-extrabold transition-all tracking-wider uppercase leading-none shadow-sm ${
                           isMobile 
-                            ? 'bg-gray-150/90 dark:bg-gray-800/90 text-gray-500 dark:text-gray-400 border border-gray-205 dark:border-gray-700/60 scale-95' 
+                            ? 'bg-gray-100/90 dark:bg-gray-800/90 text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700/60 scale-95' 
                             : 'text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 border border-teal-200/50 dark:border-teal-900/50'
                         }`}>
                           <Plus className="w-3 h-3" /> Book
@@ -523,7 +523,7 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
               <div className="px-5 pb-4 border-b border-gray-100 dark:border-gray-800 shrink-0">
                 <h4 className="font-bold text-gray-900 dark:text-gray-100 text-base">Schedule Slot</h4>
                 <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                  {formatDateShort(activeBooking.dayStr)} at <span className="font-semibold text-teal-650 dark:text-teal-450">{activeBooking.time}</span>
+                  {formatDateShort(activeBooking.dayStr)} at <span className="font-semibold text-teal-600 dark:text-teal-400">{activeBooking.time}</span>
                 </p>
               </div>
 
@@ -539,13 +539,13 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
                       router.push(`/dashboard?date=${dayStr}&book=${time}`);
                     }
                   }}
-                  className="w-full flex items-center gap-3.5 p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800/80 transition-all text-left active:scale-[0.98] cursor-pointer"
+                  className="w-full flex items-center gap-3.5 p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/80 transition-all text-left active:scale-[0.98] cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-lg bg-teal-50 dark:bg-teal-950/30 flex items-center justify-center text-teal-600 dark:text-teal-400 shrink-0 font-bold text-lg">
                     📅
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-gray-900 dark:text-gray-105">New Appointment</p>
+                    <p className="text-sm font-bold text-gray-900 dark:text-gray-100">New Appointment</p>
                     <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Schedule a standard appointment for a patient</p>
                   </div>
                 </button>
@@ -561,20 +561,20 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
                       router.push(`/dashboard?date=${dayStr}`);
                     }
                   }}
-                  className="w-full flex items-center gap-3.5 p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-850 hover:bg-gray-50 dark:hover:bg-gray-800/80 transition-all text-left active:scale-[0.98] cursor-pointer"
+                  className="w-full flex items-center gap-3.5 p-4 rounded-xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800/80 transition-all text-left active:scale-[0.98] cursor-pointer"
                 >
                   <div className="w-10 h-10 rounded-lg bg-amber-50 dark:bg-amber-950/30 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0 font-bold text-lg">
                     ⚡
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-bold text-gray-900 dark:text-gray-105">Rapid Walk-In</p>
+                    <p className="text-sm font-bold text-gray-900 dark:text-gray-100">Rapid Walk-In</p>
                     <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">Quickly complete a check-in and checkout now</p>
                   </div>
                 </button>
 
                 <button
                   onClick={() => setActiveBooking(null)}
-                  className="w-full py-3.5 text-center text-sm font-medium text-gray-500 dark:text-gray-405 hover:text-gray-700 dark:hover:text-gray-200 bg-gray-50 dark:bg-gray-800/50 rounded-xl transition-all active:scale-[0.98] cursor-pointer"
+                  className="w-full py-3.5 text-center text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 bg-gray-50 dark:bg-gray-800/50 rounded-xl transition-all active:scale-[0.98] cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -607,7 +607,7 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
               >
                 <span className="text-base">📅</span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-gray-850 dark:text-gray-100">New Appointment</p>
+                  <p className="font-semibold text-gray-800 dark:text-gray-100">New Appointment</p>
                 </div>
               </button>
 
@@ -626,7 +626,7 @@ export default function DayTimeline({ selectedDate, onDateSelect, onRefresh, onA
               >
                 <span className="text-base">⚡</span>
                 <div className="min-w-0">
-                  <p className="font-semibold text-gray-850 dark:text-gray-100">Rapid Walk-In</p>
+                  <p className="font-semibold text-gray-800 dark:text-gray-100">Rapid Walk-In</p>
                 </div>
               </button>
 

@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { createPlanWithSteps } from './treatmentPlanService';
 import { recordVisitCompleted, recordPaymentReceived } from './timelineService';
 import { ACTOR_TYPES } from '@/lib/timelineEvents';
+import { notifyActivity } from '@/lib/messageEvents';
 
 export async function createWalkIn(sql, body) {
   const {
@@ -111,14 +112,16 @@ export async function createWalkIn(sql, body) {
 
     const events = [];
 
-    events.push(recordVisitCompleted(tx, {
-      patient_id: appt.patient_id,
-      actor_type: ACTOR_TYPES.RECEPTION,
-      source_type: 'appointment',
-      source_id: appt.id,
-      treatment: body.treatment || 'Walk-in',
-      mode: 'create_walk_in',
-    }));
+    if (appt?.patient_id) {
+      events.push(recordVisitCompleted(tx, {
+        patient_id: appt.patient_id,
+        actor_type: ACTOR_TYPES.RECEPTION,
+        source_type: 'appointment',
+        source_id: appt.id,
+        treatment: body.treatment || 'Walk-in',
+        mode: 'create_walk_in',
+      }));
+    }
 
     if (paidAmt > 0) {
       await recordPayment(tx, {
@@ -126,15 +129,17 @@ export async function createWalkIn(sql, body) {
         paidAmount: paidAmt,
         method: pMethod,
       });
-      events.push(recordPaymentReceived(tx, {
-        patient_id: appt.patient_id,
-        actor_type: ACTOR_TYPES.RECEPTION,
-        source_type: 'appointment',
-        source_id: appt.id,
-        amount: paidAmt,
-        method: pMethod,
-        outstanding_after: Math.max(0, totalFees - paidAmt),
-      }));
+      if (appt?.patient_id) {
+        events.push(recordPaymentReceived(tx, {
+          patient_id: appt.patient_id,
+          actor_type: ACTOR_TYPES.RECEPTION,
+          source_type: 'appointment',
+          source_id: appt.id,
+          amount: paidAmt,
+          method: pMethod,
+          outstanding_after: Math.max(0, totalFees - paidAmt),
+        }));
+      }
     }
 
     await Promise.all(events);
@@ -158,6 +163,13 @@ export async function createWalkIn(sql, body) {
       });
     }
   }
+
+  notifyActivity({
+    type: 'walkin_created',
+    title: `Walk-in logged · ${patient_name || 'Patient'}`,
+    detail: treatment || 'Walk-in',
+    patientId: appointment.patient_id,
+  });
 
   return { appointment, patient_name, treatment: treatment || 'Walk-in', fees: consFee + treatFee + medFee };
 }

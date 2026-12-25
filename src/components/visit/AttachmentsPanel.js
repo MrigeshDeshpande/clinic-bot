@@ -2,7 +2,8 @@
 
 /* eslint-disable @next/next/no-img-element */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Camera, ChevronDown, ChevronRight, Download, File, FileAudio, FileImage, Images, Paperclip, Upload, X } from 'lucide-react';
+import { Camera, ChevronDown, ChevronRight, Columns2, Download, File, FileAudio, FileImage, Images, Paperclip, Upload, X } from 'lucide-react';
+import BeforeAfterModal from '@/components/BeforeAfterModal';
 
 function getMediaType(key) {
   if (!key) return 'file';
@@ -46,9 +47,12 @@ export default function AttachmentsPanel({ mediaProps, currentMedia = [], visitM
     mediaFiles,
     getFilePreview,
     removeMediaFile,
+    mediaTag,
+    setMediaTag,
   } = mediaProps;
   const [expanded, setExpanded] = useState(true);
   const [openImage, setOpenImage] = useState(null);
+  const [showCompare, setShowCompare] = useState(false);
 
   useEffect(() => {
     if (!openImage) return;
@@ -80,6 +84,18 @@ export default function AttachmentsPanel({ mediaProps, currentMedia = [], visitM
   const localCount = mediaFiles.length;
   const totalCount = savedCount + localCount;
 
+  const savedPhotos = useMemo(() => {
+    const list = [];
+    for (const g of savedGroups) {
+      for (const key of g.media) {
+        if (getMediaType(key) === 'photo') {
+          list.push({ r2_key: key, appointment_date: g.date, treatment: g.title });
+        }
+      }
+    }
+    return list;
+  }, [savedGroups]);
+
   return (
     <>
       <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
@@ -97,6 +113,44 @@ export default function AttachmentsPanel({ mediaProps, currentMedia = [], visitM
 
         {expanded && (
           <div className="p-4 space-y-4">
+          {setMediaTag && (
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1 bg-gray-100 dark:bg-gray-800 p-0.5 rounded-lg">
+                {[
+                  { id: '', label: 'General' },
+                  { id: 'pre_op', label: 'Pre-Op' },
+                  { id: 'post_op', label: 'Post-Op' },
+                ].map(t => (
+                  <button
+                    key={t.id || 'general'}
+                    type="button"
+                    onClick={() => setMediaTag(t.id)}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                      mediaTag === t.id
+                        ? t.id === 'pre_op'
+                          ? 'bg-amber-500 text-white'
+                          : t.id === 'post_op'
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100 shadow-sm'
+                        : 'text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
+              </div>
+              {savedPhotos.length >= 2 && (
+                <button
+                  type="button"
+                  onClick={() => setShowCompare(true)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-[11px] font-semibold hover:bg-blue-100 dark:hover:bg-blue-900/50 cursor-pointer"
+                >
+                  <Columns2 className="w-3 h-3" />
+                  Compare
+                </button>
+              )}
+            </div>
+          )}
           <input ref={fileInputRef} type="file" multiple accept="image/*,audio/*,video/*,.pdf,.doc,.docx"
             onChange={handleMediaUpload} className="hidden" />
           <input ref={galleryInputRef} type="file" multiple accept="image/*"
@@ -217,6 +271,12 @@ export default function AttachmentsPanel({ mediaProps, currentMedia = [], visitM
               className="block max-w-[96vw] max-h-[90vh] object-contain rounded-xl bg-white shadow-2xl" />
           </div>
         </div>
+      )}
+      {showCompare && (
+        <BeforeAfterModal
+          photos={savedPhotos}
+          onClose={() => setShowCompare(false)}
+        />
       )}
     </>
   );

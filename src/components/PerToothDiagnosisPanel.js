@@ -227,7 +227,7 @@ function SurfaceDiagram({ toothNumber, selected, onChange }) {
   const shape = getToothPath(toothNumber);
   const t = getToothType(toothNumber);
   const zones = ZONE_POSITIONS[t];
-  const zoneSize = 22;
+  const zoneSize = 14;
   const half = zoneSize / 2;
   const selectedSurfaces = selected ? selected.split(',').map(s => s.trim()).filter(Boolean) : [];
 
@@ -295,6 +295,7 @@ export default function PerToothDiagnosisPanel({
   const selectedOutcome = currentEntry?.outcome || '';
   const selectedNotes = currentEntry?.notes || '';
 
+  const [activePage, setActivePage] = useState(1); // 1: Diagnosis & Surface | 2: Treatment & Notes
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [diagnosisInput, setDiagnosisInput] = useState('');
   const [showDiagnosisSuggestions, setShowDiagnosisSuggestions] = useState(false);
@@ -367,6 +368,7 @@ export default function PerToothDiagnosisPanel({
   }
 
   // Build history timeline: group by year
+  const [showSurface, setShowSurface] = useState(Boolean(selectedSurface));
   const timeline = useMemo(() => {
     const grouped = {};
     for (const h of history) {
@@ -378,168 +380,252 @@ export default function PerToothDiagnosisPanel({
   }, [history]);
 
   const panelContent = (
-    <>
-      {/* ── Hero Header ── */}
-      <div className="sticky top-0 z-10 bg-white dark:bg-gray-900 px-4 py-3 border-b border-gray-200 dark:border-gray-700">
+    <div className="flex flex-col max-h-[90dvh]">
+      {/* ── Modal Header + 2-Step Tabs ── */}
+      <div className="bg-white dark:bg-gray-900 px-5 pt-4 pb-3 border-b border-gray-200 dark:border-gray-800 shrink-0 space-y-3">
         <div className="flex items-center justify-between">
           <div>
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100">🦷 Tooth {toothNumber}</h3>
+            <h3 className="text-base sm:text-lg font-bold text-gray-900 dark:text-gray-100">🦷 Tooth {toothNumber}</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400">{getToothAnatomicalName(toothNumber)}</p>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors">
+          <button type="button" onClick={onClose} className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors cursor-pointer">
             <X className="w-4 h-4 text-gray-400" />
           </button>
         </div>
+        <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-100 dark:bg-gray-800/80">
+          <button
+            type="button"
+            onClick={() => setActivePage(1)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              activePage === 1
+                ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+            }`}
+          >
+            <span>1. Diagnosis &amp; Surface</span>
+            {selectedDiagnoses.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold leading-none">
+                {selectedDiagnoses.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActivePage(2)}
+            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+              activePage === 2
+                ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-sm'
+                : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+            }`}
+          >
+            <span>2. Treatment &amp; Notes</span>
+            {selectedTreatment && (
+              <span className="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-bold leading-none">
+                ✓
+              </span>
+            )}
+          </button>
+        </div>
       </div>
 
-      <div className="p-4 space-y-4">
-        {/* ── History (prominent, second only to header) ── */}
-        {timeline.length > 0 && (
-          <div className="bg-gray-50 dark:bg-gray-800/40 rounded-xl px-3 py-2.5">
-            <h4 className="text-lg font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2">History</h4>
-            <div className="space-y-1">
-              {timeline.map(([year, entries]) => (
-                entries.map((text, i) => (
-                  <div key={`${year}-${i}`} className={`flex items-center gap-2 text-xs ${i === entries.length - 1 && year === timeline[0]?.[0] ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}>
-                    <span className="text-xs font-mono text-gray-400 dark:text-gray-500 w-10 shrink-0">{year}</span>
-                    <span>{text}</span>
+      {/* ── Scrollable Modal Body ── */}
+      <div className="p-5 space-y-4 overflow-y-auto flex-1">
+        {activePage === 1 && (
+          <>
+            {/* ── History ── */}
+            {timeline.length > 0 && (
+              <div className="bg-gray-50 dark:bg-gray-800/40 rounded-xl px-3 py-2.5">
+                <h4 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5">History</h4>
+                <div className="space-y-1">
+                  {timeline.map(([year, entries]) => (
+                    entries.map((text, i) => (
+                      <div key={`${year}-${i}`} className={`flex items-center gap-2 text-xs ${i === entries.length - 1 && year === timeline[0]?.[0] ? 'font-semibold text-gray-900 dark:text-gray-100' : 'text-gray-600 dark:text-gray-400'}`}>
+                        <span className="text-xs font-mono text-gray-400 dark:text-gray-500 w-10 shrink-0">{year}</span>
+                        <span>{text}</span>
+                      </div>
+                    ))
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* ── Diagnosis (autocomplete + free text) ── */}
+            <div>
+              <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Diagnosis</label>
+              <div className="relative">
+                <div className="flex flex-wrap gap-1 mb-1.5">
+                  {selectedDiagnoses.map(d => (
+                    <span key={d} className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 rounded-lg text-sm font-medium">
+                      {d}
+                      <button type="button" onClick={() => removeDiagnosis(d)} className="hover:text-blue-600 dark:hover:text-blue-300 transition-colors">
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+                <input
+                  ref={diagnosisInputRef}
+                  type="text"
+                  value={diagnosisInput}
+                  onChange={e => { setDiagnosisInput(e.target.value); setShowDiagnosisSuggestions(true); }}
+                  onFocus={() => setShowDiagnosisSuggestions(true)}
+                  onBlur={() => setTimeout(() => setShowDiagnosisSuggestions(false), 200)}
+                  onKeyDown={handleDiagnosisKeyDown}
+                  placeholder={selectedDiagnoses.length === 0 ? 'Search or type diagnosis...' : 'Add another diagnosis...'}
+                  className="w-full px-3 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 placeholder-gray-400"
+                />
+                {showDiagnosisSuggestions && filteredSuggestions.length > 0 && (
+                  <div className="absolute z-10 left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-32 overflow-y-auto">
+                    {filteredSuggestions.map(s => (
+                      <button key={s} type="button" onMouseDown={() => addDiagnosis(s)}
+                        className="w-full text-left px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
+                        {s}
+                      </button>
+                    ))}
                   </div>
-                ))
-              ))}
+                )}
+              </div>
             </div>
-          </div>
-        )}
 
-        {/* ── Surface SVG ── */}
-        <div className="flex flex-col items-center mb-5">
-          <SurfaceDiagram toothNumber={toothNumber} selected={selectedSurface} onChange={setSurface} />
-        </div>
-
-        {/* ── Diagnosis (autocomplete + free text) ── */}
-        <div>
-          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Diagnosis</label>
-          <div className="relative">
-            <div className="flex flex-wrap gap-1 mb-1.5">
-              {selectedDiagnoses.map(d => (
-                <span key={d} className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 rounded-lg text-sm font-medium">
-                  {d}
-                  <button type="button" onClick={() => removeDiagnosis(d)} className="hover:text-blue-600 dark:hover:text-blue-300 transition-colors">
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
+            {/* ── Surface SVG (collapsible by default unless already set) ── */}
+            <div className="border border-gray-200 dark:border-gray-800 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setShowSurface(s => !s)}
+                className="w-full px-3 py-2 flex items-center justify-between text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg cursor-pointer"
+              >
+                <span>Surface Diagram {selectedSurface ? `(${selectedSurface})` : ''}</span>
+                <span className="text-[11px] text-blue-600 dark:text-blue-400">{showSurface ? 'Hide' : 'Optional'}</span>
+              </button>
+              {showSurface && (
+                <div className="flex flex-col items-center pb-3 pt-1 border-t border-gray-100 dark:border-gray-800">
+                  <SurfaceDiagram toothNumber={toothNumber} selected={selectedSurface} onChange={setSurface} />
+                </div>
+              )}
             </div>
-            <input
-              ref={diagnosisInputRef}
-              type="text"
-              value={diagnosisInput}
-              onChange={e => { setDiagnosisInput(e.target.value); setShowDiagnosisSuggestions(true); }}
-              onFocus={() => setShowDiagnosisSuggestions(true)}
-              onBlur={() => setTimeout(() => setShowDiagnosisSuggestions(false), 200)}
-              onKeyDown={handleDiagnosisKeyDown}
-              placeholder={selectedDiagnoses.length === 0 ? 'Search or type diagnosis...' : 'Add another diagnosis...'}
-              className="w-full px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 placeholder-gray-400"
-            />
-            {showDiagnosisSuggestions && filteredSuggestions.length > 0 && (
-              <div className="absolute z-10 left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg max-h-32 overflow-y-auto">
-                {filteredSuggestions.map(s => (
-                  <button key={s} type="button" onMouseDown={() => addDiagnosis(s)}
-                    className="w-full text-left px-3 py-1.5 text-xs text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 transition-colors">
-                    {s}
+
+            {/* ── Severity (quick 1-click) ── */}
+            <div>
+              <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Severity</label>
+              <div className="flex gap-1.5">
+                {SEVERITY_LEVELS.map(s => (
+                  <button key={s.id} type="button" onClick={() => setSeverity(s.id)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all active:scale-95 cursor-pointer ${
+                      selectedSeverity === s.id
+                        ? s.color + ' ring-1 ring-inset'
+                        : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300'
+                    }`}>
+                    {s.label}
                   </button>
                 ))}
               </div>
-            )}
-          </div>
-        </div>
-
-        {/* ── Treatment ── */}
-        <div>
-          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Treatment</label>
-          <TreatmentsSelector
-            favorites={treatmentsFavorites}
-            customTreatments={customTreatments}
-            selected={selectedTreatment}
-            onSelect={setTreatment}
-          />
-        </div>
-
-        {/* ── Notes ── */}
-        <div>
-          <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Notes</label>
-          <textarea value={selectedNotes} onChange={e => setNotes(e.target.value)}
-            rows={2} className="w-full px-3 py-1.5 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all resize-none placeholder-gray-400"
-            placeholder="e.g. patient reports pain on cold, tooth tender to percussion..." />
-        </div>
-
-        {/* ── Advanced ── */}
-        <div>
-          <button type="button" onClick={() => setShowAdvanced(o => !o)}
-            className="flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors">
-            {showAdvanced ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
-            Advanced
-          </button>
-          {showAdvanced && (
-            <div className="mt-3 space-y-3">
-              {/* Severity */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Severity</label>
-                <div className="flex gap-1.5">
-                  {SEVERITY_LEVELS.map(s => (
-                    <button key={s.id} type="button" onClick={() => setSeverity(s.id)}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
-                        selectedSeverity === s.id
-                          ? s.color + ' ring-1 ring-inset'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300'
-                      }`}>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {/* Status */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Status</label>
-                <div className="flex gap-1.5">
-                  {STATUS_OPTIONS.map(s => (
-                    <button key={s.id} type="button" onClick={() => setStatus(s.id)}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
-                        selectedStatus === s.id
-                          ? s.color + ' ring-1 ring-inset'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300'
-                      }`}>
-                      {s.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              {/* Outcome */}
-              <div>
-                <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Outcome</label>
-                <div className="flex gap-1.5">
-                  {OUTCOME_OPTIONS.map(o => (
-                    <button key={o.id} type="button" onClick={() => setOutcome(o.id)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
-                        selectedOutcome === o.id
-                          ? o.color + ' ring-1 ring-inset'
-                          : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300'
-                      }`}>
-                      {o.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
+          </>
+        )}
+
+        {activePage === 2 && (
+          <>
+            {/* ── Treatment ── */}
+            <div>
+              <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Treatment</label>
+              <TreatmentsSelector
+                favorites={treatmentsFavorites}
+                customTreatments={customTreatments}
+                selected={selectedTreatment}
+                onSelect={setTreatment}
+              />
+            </div>
+
+            {/* ── Notes ── */}
+            <div>
+              <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5 block">Notes</label>
+              <textarea value={selectedNotes} onChange={e => setNotes(e.target.value)}
+                rows={2} className="w-full px-3 py-2 text-sm bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all resize-none placeholder-gray-400"
+                placeholder="e.g. patient reports pain on cold, tooth tender to percussion..." />
+            </div>
+
+            {/* ── Advanced (Status & Outcome) ── */}
+            <div>
+              <button type="button" onClick={() => setShowAdvanced(o => !o)}
+                className="flex items-center gap-1.5 text-xs font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300 transition-colors cursor-pointer">
+                {showAdvanced ? <ChevronDown className="w-3 h-3" /> : <ChevronRight className="w-3 h-3" />}
+                Status &amp; Outcome
+              </button>
+              {showAdvanced && (
+                <div className="mt-3 space-y-3">
+                  <div>
+                    <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Status</label>
+                    <div className="flex gap-1.5">
+                      {STATUS_OPTIONS.map(s => (
+                        <button key={s.id} type="button" onClick={() => setStatus(s.id)}
+                          className={`px-3 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
+                            selectedStatus === s.id
+                              ? s.color + ' ring-1 ring-inset'
+                              : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300'
+                          }`}>
+                          {s.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-1 block">Outcome</label>
+                    <div className="flex flex-wrap gap-1.5">
+                      {OUTCOME_OPTIONS.map(o => (
+                        <button key={o.id} type="button" onClick={() => setOutcome(o.id)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-all active:scale-95 ${
+                            selectedOutcome === o.id
+                              ? o.color + ' ring-1 ring-inset'
+                              : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-gray-300'
+                          }`}>
+                          {o.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+
+      {/* ── Modal Footer Pagination ── */}
+      <div className="px-5 py-3 bg-gray-50 dark:bg-gray-900 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between shrink-0">
+        <div>
+          {activePage === 2 ? (
+            <button
+              type="button"
+              onClick={() => setActivePage(1)}
+              className="h-8 px-3 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+            >
+              ← Diagnosis
+            </button>
+          ) : (
+            <span className="text-[11px] text-gray-400 dark:text-gray-500">Changes auto-save</span>
           )}
         </div>
+        <div className="flex items-center gap-2">
+          {activePage === 1 && (
+            <button
+              type="button"
+              onClick={() => setActivePage(2)}
+              className="h-8 px-3.5 text-xs font-semibold rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 text-gray-800 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer"
+            >
+              Next: Treatment →
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onClose}
+            className="h-8 px-4 text-xs font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors cursor-pointer"
+          >
+            Done
+          </button>
+        </div>
       </div>
-    </>
-  );
-
-  // Presentation is owned by the parent drawer — this panel always renders inline content only.
-  return (
-    <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
-      {panelContent}
     </div>
   );
+
+  return panelContent;
 }

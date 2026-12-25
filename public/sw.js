@@ -1,4 +1,4 @@
-const CACHE_BUST = '2026-06-08-v1';
+const CACHE_BUST = '2026-12-25-v2';
 const CACHE = `clinic-cache-${CACHE_BUST}`;
 const STATIC_CACHE = `clinic-static-${CACHE_BUST}`;
 const API_CACHE = `clinic-api-${CACHE_BUST}`;
@@ -32,6 +32,9 @@ self.addEventListener('activate', (event) => {
 
 function shouldCache(url) {
   const u = new URL(url);
+  if (u.hostname === 'localhost' || u.hostname === '127.0.0.1') {
+    if (u.pathname.startsWith('/_next/')) return false;
+  }
   if (u.pathname.startsWith('/api/dashboard/notifications/stream')) return false;
   if (u.pathname.startsWith('/api/dashboard/media/signed')) return false;
   if (u.pathname.startsWith('/api/dashboard/logout')) return false;

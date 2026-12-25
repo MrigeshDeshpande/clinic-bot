@@ -2,6 +2,7 @@ import { logger } from '@/lib/logger';
 import { getSql } from '@/db/pool';
 import { onNewMessage } from '@/lib/messageEvents';
 import { checkRateLimit } from '@/lib/apiAuth';
+import { expandPhoneVariants } from '@/lib/phone';
 
 export async function GET(req, { params }) {
   const rateErr = checkRateLimit(req);
@@ -17,7 +18,7 @@ export async function GET(req, { params }) {
     return new Response('Patient not found', { status: 404 });
   }
 
-  const waId = patientRows[0].wa_id || patientRows[0].phone;
+  const matchIds = new Set(expandPhoneVariants(patientRows[0].wa_id, patientRows[0].phone));
 
   const stream = new ReadableStream({
     start(controller) {
@@ -25,7 +26,7 @@ export async function GET(req, { params }) {
       controller.enqueue('data: connected\n\n');
 
       const unsub = onNewMessage((msgWaId) => {
-        if (msgWaId === waId) {
+        if (matchIds.has(msgWaId) || expandPhoneVariants(msgWaId).some(v => matchIds.has(v))) {
           controller.enqueue('data: new_message\n\n');
         }
       });

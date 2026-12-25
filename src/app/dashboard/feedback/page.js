@@ -166,6 +166,9 @@ export default function PatientReviewsPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedReview, setSelectedReview] = useState(null);
+  const [activeTab, setActiveTab] = useState('all'); // 'all' | 'notes' | 'high'
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 15;
   const debounceRef = useRef(null);
   const router = useRouter();
 
@@ -209,98 +212,155 @@ export default function PatientReviewsPage() {
   };
 
   return (
-    <div className="animate-fade-in">
-      <div className="flex items-center gap-4 mb-6">
-        <div className="p-3 rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 shadow-lg shadow-blue-200 dark:shadow-blue-900/50">
-          <Star className="w-6 h-6 text-white" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Patient Reviews</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Doctor&apos;s ratings and notes for patient visits</p>
-        </div>
+    <div className="animate-fade-in space-y-6 pb-10">
+      <div className="border-b border-gray-200 dark:border-gray-800 pb-5">
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Patient Reviews</h1>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Doctor&apos;s ratings and notes for patient visits</p>
       </div>
 
-      {/* Search */}
-      <div className="relative mb-6">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-        <input
-          type="text"
-          value={search}
-          onChange={e => handleSearch(e.target.value)}
-          placeholder="Search by patient name or phone..."
-          className="w-full pl-12 pr-4 py-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 transition-shadow"
-        />
-      </div>
+      {/* Segmented Tabs + Search */}
+      {(() => {
+        const withNotes = reviews.filter(r => r.notes);
+        const highRated = reviews.filter(r => Number(avgRatings(r.ratings)) >= 4);
+        const filteredReviews = activeTab === 'notes' ? withNotes : activeTab === 'high' ? highRated : reviews;
+        const totalPages = Math.max(1, Math.ceil(filteredReviews.length / PAGE_SIZE));
+        const safePage = Math.min(page, totalPages);
+        const pagedReviews = filteredReviews.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
-      {/* Summary Bar */}
-      {!loading && reviews.length > 0 && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 px-5 py-3 mb-4 flex items-center gap-4 text-sm text-gray-600 dark:text-gray-400 shadow-sm">
-          <span className="font-medium text-gray-900 dark:text-gray-100">{reviews.length} review{reviews.length !== 1 ? 's' : ''}</span>
-          <span className="w-px h-4 bg-gray-200 dark:bg-gray-700" />
-          <span>{reviews.filter(r => r.notes).length} with notes</span>
-        </div>
-      )}
-
-      {/* Reviews Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden">
-        {loading ? (
-          <div className="space-y-4 p-6 animate-pulse">
-            {[1, 2, 3, 4].map(i => (
-              <div key={i} className="flex items-center gap-4">
-                <div className="shimmer h-5 w-32 rounded" />
-                <div className="shimmer h-5 w-24 rounded" />
-                <div className="shimmer h-5 w-20 rounded" />
-                <div className="shimmer h-5 flex-1 rounded" />
-                <div className="shimmer h-5 w-16 rounded" />
-              </div>
-            ))}
-          </div>
-        ) : reviews.length === 0 ? (
-          <div className="p-12 text-center">
-            <Star className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
-            <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">No patient reviews yet</p>
-            <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">Reviews appear here after you rate a patient during visit logging</p>
-          </div>
-        ) : (
-          <div className="divide-y divide-gray-50 dark:divide-gray-800">
-            {reviews.map(review => {
-              const avg = avgRatings(review.ratings);
-              return (
-                <div
-                  key={review.id}
-                  className="flex items-center gap-4 px-5 py-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer group"
-                  onClick={() => setSelectedReview(review)}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{review.patient_name}</p>
-                      <span className="text-xs text-gray-400">•</span>
-                      <span className="text-xs text-gray-400">{review.patient_phone}</span>
-                    </div>
-                    {review.notes && (
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate max-w-md">{review.notes}</p>
-                    )}
-                  </div>
-                  <div className="flex items-center gap-3 shrink-0">
-                    {avg !== '-' && (
-                      <div className="flex items-center gap-1.5">
-                        <StarBar avg={avg} size="sm" />
-                        <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{avg}</span>
-                      </div>
-                    )}
-                    <span className="text-xs text-gray-400 dark:text-gray-500 min-w-[60px] text-right">
-                      {review.appointment_date
-                        ? new Date(review.appointment_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
-                        : '-'}
+        return (
+          <>
+            <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-1.5">
+              {[
+                { id: 'all', label: 'All Reviews', count: reviews.length },
+                { id: 'notes', label: 'With Notes', count: withNotes.length },
+                { id: 'high', label: '4+ Rated', count: highRated.length },
+              ].map(tab => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => { setActiveTab(tab.id); setPage(1); }}
+                    className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                        : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                      isActive
+                        ? 'bg-blue-500 text-white dark:bg-blue-600'
+                        : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                    }`}>
+                      {tab.count}
                     </span>
-                    <ChevronRight className="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 transition-colors" />
-                  </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={e => { handleSearch(e.target.value); setPage(1); }}
+                placeholder="Search by patient name or phone..."
+                className="w-full h-10 pl-10 pr-4 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-lg text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-colors"
+              />
+            </div>
+
+            {/* Reviews Table */}
+            <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm overflow-hidden">
+              {loading ? (
+                <div className="space-y-4 p-6 animate-pulse">
+                  {[1, 2, 3, 4].map(i => (
+                    <div key={i} className="flex items-center gap-4">
+                      <div className="shimmer h-5 w-32 rounded" />
+                      <div className="shimmer h-5 w-24 rounded" />
+                      <div className="shimmer h-5 w-20 rounded" />
+                      <div className="shimmer h-5 flex-1 rounded" />
+                      <div className="shimmer h-5 w-16 rounded" />
+                    </div>
+                  ))}
                 </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
+              ) : pagedReviews.length === 0 ? (
+                <div className="p-12 text-center">
+                  <Star className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-3" />
+                  <p className="text-gray-500 dark:text-gray-400 text-sm font-medium">No patient reviews found</p>
+                  <p className="text-gray-400 dark:text-gray-500 text-xs mt-1">Reviews appear here after you rate a patient during visit logging</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-gray-50 dark:divide-gray-800">
+                  {pagedReviews.map(review => {
+                    const avg = avgRatings(review.ratings);
+                    return (
+                      <div
+                        key={review.id}
+                        className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 px-4 sm:px-5 py-3.5 sm:py-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer group"
+                        onClick={() => setSelectedReview(review)}
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{review.patient_name}</p>
+                            <span className="text-xs text-gray-400">•</span>
+                            <span className="text-xs text-gray-400 truncate">{review.patient_phone}</span>
+                          </div>
+                          {review.notes && (
+                            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 truncate max-w-md">{review.notes}</p>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0">
+                          {avg !== '-' && (
+                            <div className="flex items-center gap-1.5">
+                              <StarBar avg={avg} size="sm" />
+                              <span className="text-xs font-semibold text-gray-700 dark:text-gray-300">{avg}</span>
+                            </div>
+                          )}
+                          <span className="text-xs text-gray-400 dark:text-gray-500 min-w-[60px] text-right">
+                            {review.appointment_date
+                              ? new Date(review.appointment_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+                              : '-'}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-gray-300 dark:text-gray-600 group-hover:text-gray-500 transition-colors" />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between pt-1">
+                <span className="text-xs text-gray-500 dark:text-gray-400">
+                  Page {safePage} of {totalPages}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPage(p => Math.max(1, p - 1))}
+                    disabled={safePage <= 1}
+                    className="h-8 px-3 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    ← Prev
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPage(p => Math.min(totalPages, p + 1))}
+                    disabled={safePage >= totalPages}
+                    className="h-8 px-3 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-40 cursor-pointer"
+                  >
+                    Next →
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        );
+      })()}
 
       {/* Edit Panel */}
       {selectedReview && (

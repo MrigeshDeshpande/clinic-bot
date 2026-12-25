@@ -3,8 +3,10 @@ import { getSql } from '@/db/pool';
 import { logger } from '@/lib/logger';
 import { sendText } from '@/lib/whatsapp';
 import { createMessage } from '@/db/repositories/messageRepository';
-import { notifyNewMessage } from '@/lib/messageEvents';
+import { notifyNewMessage, notifyActivity } from '@/lib/messageEvents';
 import { getOrCreate, save } from '@/lib/session';
+import { invalidateCache } from '@/lib/dataCache';
+import { expandPhoneVariants } from '@/lib/phone';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError } from '@/lib/apiAuth';
 
 export async function POST(req, { params }) {
@@ -63,6 +65,13 @@ export async function POST(req, { params }) {
       metadata: { sentFrom: 'dashboard', patientId: id, patientName: patient.name },
     });
     notifyNewMessage(recipient);
+    notifyActivity({
+      type: 'message_sent',
+      title: `Message sent · ${patient.name || 'Patient'}`,
+      detail: message.trim().slice(0, 60),
+      patientId: id,
+    });
+    invalidateCache(`patient_messages:${id}:`);
 
     // Activate manual mode on patient's session so bot doesn't auto-reply
     try {
@@ -76,8 +85,24 @@ export async function POST(req, { params }) {
       logger.warn('MANUAL_MODE_ACTIVATE_FAILED', { waId: recipient, error: sessionErr.message });
     }
 
-    logger.info('DASHBOARD_SEND_MESSAGE', { patientId: id, waId: recipient, msgId });
-    return NextResponse.json({ success: true, msgId });
+    // Check whether patient has messaged within the last 24h (WhatsApp customer service window)
+    const variants = expandPhoneVariants(waId, phone);
+    let outsideWindow = false;
+    try {
+      const inbound = await sql`
+        SELECT 1 FROM messages
+        WHERE wa_id = ANY(${variants})
+          AND role = 'user'
+          AND created_at > NOW() - INTERVAL '24 hours'
+        LIMIT 1
+      `;
+      outsideWindow = !inbound || inbound.length === 0;
+    } catch {
+      // Non-fatal; proceed without blocking send
+    }
+
+    logger.info('DASHBOARD_SEND_MESSAGE', { patientId: id, waId: recipient, msgId, outsideWindow });
+    return NextResponse.json({ success: true, msgId, outsideWindow });
   } catch (error) {
     logger.error('DASHBOARD_SEND_MESSAGE_ERROR', { params, error: error.message });
     return jsonError(error);

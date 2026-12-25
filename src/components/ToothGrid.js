@@ -217,6 +217,7 @@ const ToothButton = memo(function ToothButton({
   if (prev.entry?.severity !== next.entry?.severity) return false;
   if (prev.entry?.treatment !== next.entry?.treatment) return false;
   if (prev.entry?.status !== next.entry?.status) return false;
+  if (prev.entry?.outcome !== next.entry?.outcome) return false;
   return true;
 });
 

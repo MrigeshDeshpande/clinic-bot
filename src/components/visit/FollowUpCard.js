@@ -6,7 +6,7 @@ export default function FollowUpCard({ followUpProps }) {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
         <div className="flex items-center gap-2.5 mb-4">
           <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-900/30"><Calendar className="w-4 h-4 text-amber-500 dark:text-amber-400" /></div>
           <h2 className="font-bold text-gray-900 dark:text-gray-100 text-lg">Follow-up</h2>
@@ -26,7 +26,7 @@ export default function FollowUpCard({ followUpProps }) {
         </div>
       </div>
 
-      <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 shadow-sm">
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5">
         <div className="flex items-center gap-2.5 mb-4">
           <div className="p-1.5 rounded-lg bg-gray-100 dark:bg-gray-800"><FileText className="w-4 h-4 text-gray-500 dark:text-gray-400" /></div>
           <h2 className="font-bold text-gray-900 dark:text-gray-100 text-lg">Additional Notes</h2>

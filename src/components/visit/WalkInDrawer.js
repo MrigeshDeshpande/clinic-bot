@@ -1,11 +1,11 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { X, Search } from 'lucide-react';
 
 const LOCATIONS = ['Hudco', 'Bhilai', 'Durg', 'Nehru Nagar', 'Borsi'];
 
-export default function WalkInDrawer({ onComplete, onClose }) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+export default function WalkInDrawer({ onComplete, onClose, initialName = '', initialPhone = '' }) {
+  const [name, setName] = useState(initialName);
+  const [phone, setPhone] = useState(initialPhone);
   const [age, setAge] = useState('');
   const [sex, setSex] = useState('');
   const [location, setLocation] = useState('');
@@ -15,25 +15,37 @@ export default function WalkInDrawer({ onComplete, onClose }) {
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const searchCacheRef = useRef(new Map());
 
-  // Patient search with debounce
+  // Patient search with debounce + cache
   useEffect(() => {
-    if (searchQuery.trim().length < 2) {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
       setSearchResults([]);
       setSearching(false);
       return;
     }
+    const cacheKey = q.toLowerCase();
+    const cached = searchCacheRef.current.get(cacheKey);
+    if (cached) {
+      setSearchResults(cached);
+      setSearching(false);
+      return;
+    }
+    const abort = new AbortController();
     setSearching(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/api/dashboard/patients/search?q=${encodeURIComponent(searchQuery)}`);
+        const res = await fetch(`/api/dashboard/patients/search?q=${encodeURIComponent(q)}`, { signal: abort.signal });
         const data = await res.json();
-        setSearchResults(data.patients || []);
+        const results = data.patients || [];
+        searchCacheRef.current.set(cacheKey, results);
+        setSearchResults(results);
       } catch {} finally {
         setSearching(false);
       }
-    }, 300);
-    return () => clearTimeout(timer);
+    }, 150);
+    return () => { clearTimeout(timer); abort.abort(); };
   }, [searchQuery]);
 
   const selectExisting = useCallback(async (p) => {
@@ -73,22 +85,21 @@ export default function WalkInDrawer({ onComplete, onClose }) {
   const isExistingPatient = searchQuery.trim().length >= 2 && searchResults.length > 0;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] cursor-pointer animate-in fade-in duration-200" onClick={onClose} />
-      <div className="relative w-full max-h-[92vh] md:max-h-none md:h-full md:max-w-md bg-white dark:bg-gray-900 rounded-t-3xl md:rounded-t-none shadow-2xl overflow-y-auto animate-in slide-in-from-bottom md:slide-in-from-right duration-300 flex flex-col">
-        {/* Mobile handle indicator */}
-        <div className="flex justify-center pt-2.5 pb-1.5 shrink-0 md:hidden">
-          <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-650" />
-        </div>
-        <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">New Walk-in</h2>
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 animate-backdrop-in">
+      <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
+      <div className="relative w-full max-w-2xl max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col animate-scale-in" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 shrink-0">
+          <div>
+            <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">New Walk-in</h2>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Select an existing patient or register a new one</p>
+          </div>
           <button type="button" onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-all">
-            <X className="w-5 h-5" />
+            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors cursor-pointer">
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 pb-10 md:pb-5 flex-1">
+        <div className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
           {/* Search existing */}
           <div className="relative">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400" />
@@ -120,49 +131,48 @@ export default function WalkInDrawer({ onComplete, onClose }) {
             <hr className="flex-1 border-gray-200 dark:border-gray-700" />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Name *</label>
               <input type="text" value={name} onChange={e => setName(e.target.value)} autoFocus
-                className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all"
+                className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 placeholder="Patient name" />
             </div>
             <div>
               <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Phone</label>
               <div className="flex gap-1">
-                <span className="px-2 py-2 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">+91</span>
+                <span className="px-2.5 py-2 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">+91</span>
                 <input type="tel" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                  className="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all"
+                  className="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                   placeholder="Phone number" />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Age</label>
-                <input type="number" value={age} onChange={e => setAge(e.target.value)}
-                  min={0} max={150}
-                  className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all"
-                  placeholder="Years" />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Sex</label>
-                <select value={sex} onChange={e => setSex(e.target.value)}
-                  className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all">
-                  <option value="">Select</option>
-                  <option value="Male">Male</option>
-                  <option value="Female">Female</option>
-                  <option value="Other">Other</option>
-                </select>
-              </div>
+            <div>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Age</label>
+              <input type="number" value={age} onChange={e => setAge(e.target.value)}
+                min={0} max={150}
+                className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+                placeholder="Years" />
             </div>
             <div>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Sex</label>
+              <select value={sex} onChange={e => setSex(e.target.value)}
+                className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
+                <option value="">Select</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
               <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Location</label>
               <div className="flex gap-2">
                 <select value={showCustomLocation ? 'Other' : location} onChange={e => {
                   if (e.target.value === 'Other') { setShowCustomLocation(true); setLocation(''); }
                   else { setShowCustomLocation(false); setLocation(e.target.value); }
                 }}
-                  className="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all">
+                  className="flex-1 px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
                   <option value="">Select</option>
                   {LOCATIONS.map(l => <option key={l} value={l}>{l}</option>)}
                   <option value="Other">Other</option>
@@ -171,17 +181,24 @@ export default function WalkInDrawer({ onComplete, onClose }) {
               {showCustomLocation && (
                 <input type="text" value={location} onChange={e => setLocation(e.target.value)}
                   placeholder="Enter location"
-                  className="mt-1 w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-200 dark:focus:ring-blue-800 transition-all" />
+                  className="mt-2 w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
               )}
             </div>
+            </div>
 
-            <button type="submit" disabled={submitting || !name.trim()}
-              className="w-full py-2.5 text-sm font-semibold rounded-xl bg-gradient-to-r from-emerald-500 to-emerald-600 text-white hover:from-emerald-600 hover:to-emerald-700 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50 transition-all active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed">
-              {submitting ? 'Creating...' : 'Start Consultation'}
-            </button>
             {error && (
               <p className="text-xs text-red-600 dark:text-red-400">{error}</p>
             )}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <button type="button" onClick={onClose}
+                className="h-10 px-4 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
+                Cancel
+              </button>
+              <button type="submit" disabled={submitting || !name.trim()}
+                className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
+                {submitting ? 'Creating...' : 'Start Consultation'}
+              </button>
+            </div>
           </form>
         </div>
       </div>

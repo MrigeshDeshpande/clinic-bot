@@ -74,7 +74,7 @@ export async function GET(req) {
       sql`
         SELECT
           COUNT(*) FILTER (WHERE a.status = 'completed') AS total_visits,
-          COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS total_revenue,
+          COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges) FILTER (WHERE a.status = 'completed'), 0) AS total_revenue,
           COUNT(*) FILTER (WHERE a.status = 'no_show') AS total_no_shows,
           COUNT(*) FILTER (WHERE a.status = 'cancelled') AS total_cancelled,
           ROUND(
@@ -243,8 +243,8 @@ export async function GET(req) {
       todayRevenue: Number(today.today_revenue),
       totalAppointments: totalAppts,
       totalRevenue: currentRevenue,
-      newPatientsThisMonth: Number(newPatientCount[0]?.count || 0),
-      totalPatients: Number(patientStats[0]?.count || 0),
+      newPatientsThisMonth: Number(patientStats[0]?.count || 0),
+      totalPatients: Number(newPatientCount[0]?.count || 0),
       totalVisits: currentVisits,
       totalNoShows: Number(summary.total_no_shows || 0),
       totalCancelled: Number(summary.total_cancelled || 0),

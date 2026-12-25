@@ -2,12 +2,7 @@ import React from 'react';
 import { Pill, X, Plus, Search, Trash2, Zap, Clock } from 'lucide-react';
 
 const PRESET_COLORS = [
-  { bg: 'bg-emerald-100 dark:bg-emerald-900/40 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-200 dark:hover:bg-emerald-800', icon: '🟢' },
-  { bg: 'bg-blue-100 dark:bg-blue-900/40 border-blue-300 dark:border-blue-700 text-blue-800 dark:text-blue-300 hover:bg-blue-200 dark:hover:bg-blue-800', icon: '🔵' },
-  { bg: 'bg-violet-100 dark:bg-violet-900/40 border-violet-300 dark:border-violet-700 text-violet-800 dark:text-violet-300 hover:bg-violet-200 dark:hover:bg-violet-800', icon: '🟣' },
-  { bg: 'bg-orange-100 dark:bg-orange-900/40 border-orange-300 dark:border-orange-700 text-orange-800 dark:text-orange-300 hover:bg-orange-200 dark:hover:bg-orange-800', icon: '🟠' },
-  { bg: 'bg-rose-100 dark:bg-rose-900/40 border-rose-300 dark:border-rose-700 text-rose-800 dark:text-rose-300 hover:bg-rose-200 dark:hover:bg-rose-800', icon: '🔴' },
-  { bg: 'bg-cyan-100 dark:bg-cyan-900/40 border-cyan-300 dark:border-cyan-700 text-cyan-800 dark:text-cyan-300 hover:bg-cyan-200 dark:hover:bg-cyan-800', icon: '🔷' },
+  { bg: 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700', icon: '' },
 ];
 
 const DEFAULT_TEMPLATES = [

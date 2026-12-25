@@ -273,7 +273,7 @@ export async function generatePrescription({ patient, visit, appointment }) {
       const td = toothDiagnoses[i];
       const surface = td.surface || '\u2014';
       const treatment = getTreatmentName(td.treatment) || '\u2014';
-      const diagText = td.diagnoses.join(', ');
+      const diagText = (td.diagnoses || []).join(', ');
       const rowH = Math.max(rh, doc.heightOfString(diagText, { width: colW[2] - 4 }) + 6);
 
       // Row background

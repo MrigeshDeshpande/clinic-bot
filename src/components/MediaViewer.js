@@ -43,7 +43,7 @@ export default function MediaViewer({ mediaKeys, getSignedUrl }) {
             <FileImage className="w-3 h-3" />
             Photos ({photos.length})
           </div>
-          <div className="grid grid-cols-4 md:grid-cols-6 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
             {photos.map((key, idx) => (
               <button type="button"
                 key={key}

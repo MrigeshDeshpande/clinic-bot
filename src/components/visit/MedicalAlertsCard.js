@@ -227,10 +227,16 @@ export default function MedicalAlertsCard({ medicalAlertsProps }) {
                     </p>
                   </div>
                   {f.id && (
-                    <button type="button" onClick={() => router.push(`/dashboard/patients/${f.id}`)}
-                      className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-teal-300 dark:hover:border-teal-600 transition-all shrink-0">
-                      View
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button type="button" onClick={() => router.push(`/dashboard/visit?patientId=${f.id}`)}
+                        className="px-2.5 py-1 text-xs font-medium rounded-lg bg-emerald-50 dark:bg-emerald-900/20 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/40 transition-all cursor-pointer">
+                        Visit
+                      </button>
+                      <button type="button" onClick={() => router.push(`/dashboard/patients/${f.id}`)}
+                        className="px-2.5 py-1 text-xs font-medium rounded-lg bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-teal-300 dark:hover:border-teal-600 transition-all cursor-pointer">
+                        View
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}

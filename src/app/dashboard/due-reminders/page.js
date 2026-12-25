@@ -28,6 +28,7 @@ export default function DueRemindersPage() {
   const [sendingIds, setSendingIds] = useState(new Set());
   const [result, setResult] = useState(null);
   const [expandedLog, setExpandedLog] = useState(null);
+  const [activeTab, setActiveTab] = useState('queue'); // 'queue' | 'history'
 
   useEffect(() => {
     fetchData();
@@ -151,13 +152,13 @@ export default function DueRemindersPage() {
       {queue.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           {[
-            { label: 'Patients with Dues', value: queue.length, color: 'orange' },
-            { label: 'Total Outstanding', value: `₹${queue.reduce((s, q) => s + Number(q.due), 0).toLocaleString('en-IN')}`, color: 'red' },
-            { label: 'Total Triggers', value: logs.length, color: 'gray' },
+            { label: 'Patients with Dues', value: queue.length, cardCls: 'bg-orange-50 dark:bg-orange-900/20 border-orange-100 dark:border-orange-800', valCls: 'text-orange-700 dark:text-orange-400' },
+            { label: 'Total Outstanding', value: `₹${queue.reduce((s, q) => s + Number(q.due), 0).toLocaleString('en-IN')}`, cardCls: 'bg-red-50 dark:bg-red-900/20 border-red-100 dark:border-red-800', valCls: 'text-red-700 dark:text-red-400' },
+            { label: 'Total Triggers', value: logs.length, cardCls: 'bg-gray-50 dark:bg-gray-900/20 border-gray-100 dark:border-gray-800', valCls: 'text-gray-900 dark:text-gray-100' },
           ].map(s => (
-            <div key={s.label} className={`bg-${s.color}-50 dark:bg-${s.color}-900/20 border border-${s.color}-100 dark:border-${s.color}-800 rounded-xl p-4`}>
+            <div key={s.label} className={`${s.cardCls} border rounded-xl p-4`}>
               <p className="text-sm font-medium text-gray-500 dark:text-gray-400">{s.label}</p>
-              <p className={`text-3xl font-bold leading-tight text-${s.color === 'gray' ? 'gray-900 dark:text-gray-100' : `${s.color}-700 dark:text-${s.color}-400`}`}>
+              <p className={`text-3xl font-bold leading-tight ${s.valCls}`}>
                 {s.value}
               </p>
             </div>
@@ -165,8 +166,40 @@ export default function DueRemindersPage() {
         </div>
       )}
 
+      {/* Segmented Tabs */}
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex items-center gap-1.5 max-w-md mb-6">
+        {[
+          { id: 'queue', label: 'Pending Dues', count: queue.length },
+          { id: 'history', label: 'Trigger History', count: logs.length },
+        ].map(tab => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                isActive
+                  ? 'bg-blue-500 text-white dark:bg-blue-600'
+                  : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+              }`}>
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Queue Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm mb-6">
+      {activeTab === 'queue' && (
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm mb-6">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
           <h2 className="text-base font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
             <User className="w-4 h-4 text-gray-400" />
@@ -227,9 +260,11 @@ export default function DueRemindersPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* History Table */}
-      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm">
+      {activeTab === 'history' && (
+      <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800">
           <h2 className="text-base font-semibold text-gray-700 dark:text-gray-300 flex items-center gap-2">
             <Clock className="w-4 h-4 text-gray-400" />
@@ -317,6 +352,7 @@ export default function DueRemindersPage() {
           </div>
         )}
       </div>
+      )}
     </div>
   );
 }

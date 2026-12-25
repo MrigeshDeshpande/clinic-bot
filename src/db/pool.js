@@ -276,11 +276,9 @@ export async function runMigrations() {
       CREATE INDEX IF NOT EXISTS idx_patients_wa_id ON patients(wa_id);
     `;
 
+    // Allow multiple family members (e.g. father + children) to share one mobile number
     await db`
       ALTER TABLE patients DROP CONSTRAINT IF EXISTS unique_patient_phone;
-    `;
-    await db`
-      ALTER TABLE patients ADD CONSTRAINT unique_patient_phone UNIQUE (phone);
     `;
 
     // Trigram indexes for fast ILIKE '%search%' on name/phone
@@ -894,6 +892,43 @@ export async function runMigrations() {
       CREATE INDEX IF NOT EXISTS idx_media_assets_created
         ON media_assets(created_at DESC);
     `;
+    await db`
+      ALTER TABLE media_assets ADD COLUMN IF NOT EXISTS clinical_tag VARCHAR(20);
+    `;
+
+    // ── Dental Lab & Crowns Tracker ──────────────────────────────────
+    await db`
+      CREATE TABLE IF NOT EXISTS lab_cases (
+        id              UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        patient_id      UUID REFERENCES patients(id) ON DELETE SET NULL,
+        patient_name    VARCHAR(120) NOT NULL,
+        patient_phone   VARCHAR(20),
+        appointment_id  UUID REFERENCES appointments(id) ON DELETE SET NULL,
+        tooth_number    VARCHAR(20),
+        case_type       VARCHAR(80) NOT NULL,
+        lab_name        VARCHAR(120),
+        shade           VARCHAR(40),
+        status          VARCHAR(20) NOT NULL DEFAULT 'sent',
+        sent_date       DATE DEFAULT CURRENT_DATE,
+        due_date        DATE,
+        received_date   DATE,
+        cost            NUMERIC(10, 2) DEFAULT 0,
+        notes           TEXT DEFAULT '',
+        created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await db`DO $$ BEGIN
+      ALTER TABLE lab_cases ADD CONSTRAINT valid_lab_case_status
+        CHECK (status IN ('sent', 'in_lab', 'ready', 'delivered', 'cancelled'));
+    EXCEPTION WHEN duplicate_object THEN NULL;
+    END $$`;
+    await db`
+      CREATE INDEX IF NOT EXISTS idx_lab_cases_status_due ON lab_cases(status, due_date);
+    `;
+    await db`
+      CREATE INDEX IF NOT EXISTS idx_lab_cases_patient ON lab_cases(patient_id);
+    `;
 
     // ── Interpretation: prescription_extractions ─────────────────────
     // Stores what DHARA understood from evidence.
@@ -1064,6 +1099,44 @@ export async function runMigrations() {
       ALTER TABLE media_assets ALTER COLUMN appointment_id DROP NOT NULL;
     EXCEPTION WHEN others THEN NULL;
     END $$`;
+
+    // ── My Clinic: Expenses & Inventory ──
+    await db`
+      CREATE TABLE IF NOT EXISTS clinic_expenses (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        expense_date DATE NOT NULL DEFAULT CURRENT_DATE,
+        category TEXT NOT NULL,
+        description TEXT,
+        amount NUMERIC(12,2) NOT NULL CHECK (amount >= 0),
+        payment_mode TEXT DEFAULT 'cash',
+        vendor TEXT,
+        notes TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await db`
+      CREATE INDEX IF NOT EXISTS idx_clinic_expenses_date
+        ON clinic_expenses(expense_date DESC);
+    `;
+
+    await db`
+      CREATE TABLE IF NOT EXISTS clinic_inventory (
+        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        name TEXT NOT NULL,
+        category TEXT NOT NULL,
+        quantity INTEGER NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+        unit TEXT NOT NULL DEFAULT 'pcs',
+        min_stock INTEGER NOT NULL DEFAULT 5 CHECK (min_stock >= 0),
+        unit_cost NUMERIC(12,2) DEFAULT 0 CHECK (unit_cost >= 0),
+        supplier TEXT,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await db`
+      CREATE INDEX IF NOT EXISTS idx_clinic_inventory_cat
+        ON clinic_inventory(category, name);
+    `;
 
       logger.info('DB_MIGRATIONS_COMPLETE');
       return;

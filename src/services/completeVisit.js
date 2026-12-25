@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { completeVisitSteps } from './treatmentPlanService';
 import { recordVisitCompleted, recordFollowupCreated, recordFollowupCancelled, recordPaymentReceived } from './timelineService';
 import { ACTOR_TYPES } from '@/lib/timelineEvents';
+import { notifyActivity } from '@/lib/messageEvents';
 
 export async function completeVisit(sql, body) {
   const {
@@ -289,6 +290,13 @@ export async function completeVisit(sql, body) {
       });
     }
   }
+
+  notifyActivity({
+    type: 'visit_completed',
+    title: `Visit completed · ${appointment.patient_name || 'Patient'}`,
+    detail: appointment.treatment || 'Visit',
+    patientId: appointment.patient_id,
+  });
 
   return appointment;
 }

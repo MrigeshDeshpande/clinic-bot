@@ -28,7 +28,7 @@ export default function QuickCheckoutModal({ appointment, onClose, onSuccess, sh
   const [followupReason, setFollowupReason] = useState('');
 
   const outstanding = Math.max(0, subtotal - paid);
-  const canComplete = subtotal > 0;
+  const canComplete = subtotal >= 0;
 
   function getPaymentStatus() {
     if (paid >= subtotal) return 'paid';

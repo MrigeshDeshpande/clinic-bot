@@ -26,7 +26,7 @@ export default function WalkInPatientCard({ walkInProps }) {
   }
 
   return (
-    <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 shadow-sm relative">
+    <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 relative">
       <div className="flex items-center gap-2.5 mb-5">
         <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-900/30"><Search className="w-4 h-4 text-blue-500 dark:text-blue-400" /></div>
         <h2 className="font-bold text-gray-900 dark:text-gray-100 text-lg">Patient Information</h2>

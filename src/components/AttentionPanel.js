@@ -18,7 +18,7 @@ function formatDays(days) {
 }
 
 export default function AttentionPanel({ data }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [collapsed, setCollapsed] = useState(true);
   const [activeTab, setActiveTab] = useState('overdue_followups');
   const [treatmentItems, setTreatmentItems] = useState([]);
   const [loadingItems, setLoadingItems] = useState(new Set());
@@ -189,12 +189,18 @@ export default function AttentionPanel({ data }) {
         incomplete_treatments: `Hi ${item.patient_name}, this is a reminder to continue your dental treatment at Shri Balaji Dental Clinic. Please schedule your next appointment.`,
         pending_payments: `Hi ${item.patient_name}, this is a gentle reminder about your outstanding balance of ₹${Number(item.outstanding).toLocaleString('en-IN')} at Shri Balaji Dental Clinic. Please clear it at your earliest convenience.`,
       };
-      await fetch('/api/dashboard/send-whatsapp', {
+      const res = await fetch('/api/dashboard/send-whatsapp', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ to: item.patient_phone, message: messages[tab] || messages.pending_payments }),
       });
-    } catch {}
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to send WhatsApp message');
+      }
+    } catch {
+      alert('Network error sending WhatsApp message');
+    }
     setActionLoading(prev => { const n = new Set(prev); n.delete(key); return n; });
   }
 
@@ -202,12 +208,18 @@ export default function AttentionPanel({ data }) {
     const key = `collect-${item.appointment_id}`;
     setActionLoading(prev => new Set(prev).add(key));
     try {
-      await fetch(`/api/dashboard/appointments/${item.appointment_id}`, {
+      const res = await fetch(`/api/dashboard/appointments/${item.appointment_id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ paid_amount: item.outstanding, payment_status: 'paid' }),
       });
-    } catch {}
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        alert(data.error || 'Failed to record payment');
+      }
+    } catch {
+      alert('Network error recording payment');
+    }
     setActionLoading(prev => { const n = new Set(prev); n.delete(key); return n; });
   }
 
@@ -445,7 +457,7 @@ function renderItemDetail(item, tab) {
     case 'overdue_followups':
       return (
         <>
-          Follow-up overdue{item.followup_date ? ` (${item.followup_date})` : ''}
+          Follow-up overdue{item.follow_up_date ? ` (${item.follow_up_date})` : ''}
           {item.treatment_label ? ` — ${item.treatment_label}` : ''}
         </>
       );
@@ -467,8 +479,8 @@ function renderDaysBadge(item, tab) {
 
   switch (tab) {
     case 'overdue_followups':
-      if (item.followup_date) {
-        const diff = Math.ceil((Date.now() - new Date(item.followup_date).getTime()) / (1000 * 60 * 60 * 24));
+      if (item.follow_up_date) {
+        const diff = Math.ceil((Date.now() - new Date(item.follow_up_date).getTime()) / (1000 * 60 * 60 * 24));
         days = diff;
         label = formatDays(diff);
       }

@@ -4,6 +4,7 @@ import { setAttentionStatus } from '@/services/attentionEngine';
 
 export async function PATCH(req, { params }) {
   try {
+    const { id } = await params;
     const body = await req.json();
     const { status } = body;
     if (!status || !['acknowledged', 'resolved', 'new'].includes(status)) {
@@ -14,7 +15,7 @@ export async function PATCH(req, { params }) {
     }
     const sql = getSql();
     if (!sql) return NextResponse.json({ error: 'Database not ready' }, { status: 503 });
-    const plan = await setAttentionStatus(sql, params.id, status);
+    const plan = await setAttentionStatus(sql, id, status);
     return NextResponse.json({ plan });
   } catch (e) {
     const httpStatus = e.status || 500;

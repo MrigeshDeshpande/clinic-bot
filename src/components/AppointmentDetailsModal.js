@@ -50,10 +50,10 @@ export default function AppointmentDetailsModal({ appointment, onClose, onQuickC
     if (!confirm('Cancel this appointment?')) return;
     setCancelling(true);
     try {
-      const res = await fetch(`/api/dashboard/appointments`, {
+      const res = await fetch(`/api/dashboard/appointments/${appointment.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: appointment.id, status: 'cancelled' }),
+        body: JSON.stringify({ status: 'cancelled' }),
       });
       if (res.ok) {
         showToast?.('Appointment cancelled', 'info');

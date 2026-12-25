@@ -9,15 +9,13 @@ export default function Findings({ toothDiagnoses = [], notes, onToothSelect }) 
     }
   }
   const keys = Object.keys(groups);
+  if (keys.length === 0 && !notes) return null;
 
   return (
-    <div className="bg-gray-50 dark:bg-gray-800/40 rounded-xl px-4 py-3">
-      <h3 className="text-xl font-bold leading-7 text-gray-900 dark:text-gray-100 mb-3">Findings</h3>
+    <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl px-4 py-3.5">
+      <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">Chart Findings</h3>
 
-      {keys.length === 0 && !notes ? (
-        <p className="text-base leading-7 text-gray-400 dark:text-gray-500 italic">No findings yet. Chart teeth above to populate.</p>
-      ) : (
-        <div className="space-y-3">
+      <div className="space-y-3">
           {keys.map(diagnosis => (
             <div key={diagnosis}>
               <span className="text-lg font-bold leading-7 text-gray-800 dark:text-gray-200">{diagnosis}</span>
@@ -40,7 +38,6 @@ export default function Findings({ toothDiagnoses = [], notes, onToothSelect }) 
             </div>
           )}
         </div>
-      )}
     </div>
   );
 }

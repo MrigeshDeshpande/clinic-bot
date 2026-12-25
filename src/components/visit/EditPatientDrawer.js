@@ -78,22 +78,21 @@ export default function EditPatientDrawer({ patientProfile, onClose, onSaved, sh
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-stretch md:justify-end">
-      <div className="absolute inset-0 bg-black/50 backdrop-blur-[2px] cursor-pointer animate-in fade-in duration-200" onClick={onClose} />
-      <div className="relative w-full max-h-[92vh] md:max-h-none md:h-full md:max-w-md bg-white dark:bg-gray-900 rounded-t-3xl md:rounded-t-none shadow-2xl overflow-y-auto animate-in slide-in-from-bottom md:slide-in-from-right duration-300 flex flex-col">
-        {/* Mobile handle indicator */}
-        <div className="flex justify-center pt-2.5 pb-1.5 shrink-0 md:hidden">
-          <div className="w-10 h-1 rounded-full bg-gray-300 dark:bg-gray-650" />
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
+      <div className="absolute inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
+      <div
+        className="relative w-full max-w-lg max-h-[90dvh] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl overflow-hidden flex flex-col"
+        onClick={e => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 shrink-0">
-          <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Edit Patient</h2>
+          <h2 className="text-base sm:text-lg font-semibold text-gray-900 dark:text-gray-100">Edit Patient</h2>
           <button type="button" onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-all">
-            <X className="w-5 h-5" />
+            className="p-1.5 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-all cursor-pointer">
+            <X className="w-4 h-4" />
           </button>
         </div>
 
-        <form onSubmit={handleSave} className="p-5 space-y-3 pb-10 md:pb-5 flex-1">
+        <form onSubmit={handleSave} className="p-5 space-y-3 overflow-y-auto flex-1">
           <div>
             <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Name</label>
             <input type="text" value={name} onChange={e => setName(e.target.value)}

@@ -77,7 +77,7 @@ export default function StatsPage() {
 
   if (loading && !stats) {
     return (
-      <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900 p-4 md:p-6 lg:p-8">
+      <div className="bg-gray-50 dark:bg-gray-950 p-4 md:p-6 lg:p-8">
         <div className="max-w-7xl mx-auto space-y-6 animate-pulse">
           <div className="h-8 bg-gray-200 dark:bg-gray-700 rounded w-40" />
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -94,44 +94,38 @@ export default function StatsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100/50 dark:from-gray-950 dark:to-gray-900">
-      <div className="max-w-7xl mx-auto p-4 md:p-6 lg:p-8 space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="p-3 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 shadow-lg shadow-emerald-200 dark:shadow-emerald-900/50">
-              <TrendingUp className="w-6 h-6 text-white" />
-            </div>
-            <div>
-              <h1 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Analytics</h1>
-              <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Practice overview and performance insights</p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button
-              onClick={getCSV}
-              className="flex items-center gap-1.5 px-4 py-2.5 text-sm font-medium text-gray-600 dark:text-gray-300 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
-            >
-              <Download className="w-4 h-4" />
-              Export CSV
-            </button>
-            <div className="flex bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl p-1">
-              {PERIODS.map(p => (
-                <button
-                  key={p.value}
-                  onClick={() => setPeriod(p.value)}
-                  className={`px-3 py-2.5 text-sm font-medium rounded-lg transition-all ${
-                    period === p.value
-                      ? 'bg-emerald-500 text-white shadow-sm'
-                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+    <div className="space-y-6 pb-10">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-gray-200 dark:border-gray-800 pb-5">
+        <div>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Analytics</h1>
+          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Practice overview and performance insights</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button
+            onClick={getCSV}
+            className="h-9 px-3 inline-flex items-center gap-1.5 text-xs font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <Download className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+            Export CSV
+          </button>
+          <div className="flex items-center h-9 bg-gray-100 dark:bg-gray-800 border border-gray-200/60 dark:border-gray-700/60 rounded-lg p-0.5">
+            {PERIODS.map(p => (
+              <button
+                key={p.value}
+                onClick={() => setPeriod(p.value)}
+                className={`h-full px-3 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+                  period === p.value
+                    ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                    : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
           </div>
         </div>
+      </div>
 
         {/* KPI Cards Row */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -186,10 +180,10 @@ export default function StatsPage() {
 
         {/* Revenue Breakdown */}
         {stats?.feeBreakdown && (stats.feeBreakdown.consultation > 0 || stats.feeBreakdown.treatment > 0 || stats.feeBreakdown.medicine > 0) && (
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
-            <div className="flex items-center gap-2.5 mb-6">
-              <DollarSign className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Revenue Breakdown</h2>
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <DollarSign className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Revenue Breakdown</h2>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               <div className="space-y-4">
@@ -239,10 +233,10 @@ export default function StatsPage() {
 
         {/* Top Patients by Revenue */}
         {stats?.topPatients?.length > 0 && (
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
-            <div className="flex items-center gap-2.5 mb-6">
-              <Users className="w-5 h-5 text-amber-500 dark:text-amber-400" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Top Patients by Revenue</h2>
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
+            <div className="flex items-center gap-2 mb-5">
+              <Users className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Top Patients by Revenue</h2>
               <span className="text-xs text-gray-500 dark:text-gray-400 font-normal">({periodLabel})</span>
             </div>
             <div className="space-y-3">
@@ -250,22 +244,22 @@ export default function StatsPage() {
                 const maxRev = stats.topPatients[0]?.totalRevenue || 1;
                 const pct = (p.totalRevenue / maxRev) * 100;
                 return (
-                  <div key={p.patientId || i} className="flex items-center gap-4 group">
-                    <span className="w-6 text-center text-sm font-bold text-gray-400 dark:text-gray-500">#{i + 1}</span>
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-amber-100 to-amber-50 dark:from-amber-900/30 dark:to-amber-800/30 flex items-center justify-center text-sm font-semibold text-amber-700 dark:text-amber-300 shrink-0">
+                  <div key={p.patientId || i} className="flex items-center gap-3.5 group">
+                    <span className="w-6 text-center text-xs font-semibold text-gray-400 dark:text-gray-500">#{i + 1}</span>
+                    <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-xs font-semibold text-gray-700 dark:text-gray-200 shrink-0">
                       {(p.patientName || '?')[0].toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between mb-1">
                         <button onClick={() => router.push(`/dashboard/patients/${p.patientId}`)}
-                          className="text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-amber-600 dark:hover:text-amber-400 transition-colors truncate">
+                          className="text-sm font-medium text-gray-900 dark:text-gray-100 hover:text-blue-600 dark:hover:text-blue-400 transition-colors truncate cursor-pointer">
                           {p.patientName}
                         </button>
                         <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 shrink-0 ml-2">{formatCurrency(p.totalRevenue)}</span>
                       </div>
                       <div className="flex items-center gap-3">
                         <div className="flex-1 h-2 bg-gray-100 dark:bg-gray-800 rounded-full overflow-hidden">
-                          <div className="h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-500 transition-all duration-700" style={{ width: `${pct}%` }} />
+                          <div className="h-full rounded-full bg-blue-600 transition-all duration-700" style={{ width: `${pct}%` }} />
                         </div>
                         <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">{p.visitCount} visit{p.visitCount !== 1 ? 's' : ''}</span>
                       </div>
@@ -278,10 +272,10 @@ export default function StatsPage() {
         )}
 
         {/* Daily Trend Chart */}
-        <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
-          <div className="flex items-center gap-2.5 mb-6">
-            <TrendingUp className="w-5 h-5 text-emerald-500 dark:text-emerald-400" />
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Daily Trend</h2>
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
+          <div className="flex items-center gap-2 mb-5">
+            <TrendingUp className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Daily Trend</h2>
           </div>
           {daily.length === 0 ? (
             <div className="text-center py-12 text-gray-500 dark:text-gray-400 text-sm">No data for this period</div>
@@ -333,7 +327,7 @@ export default function StatsPage() {
         {/* Charts Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Peak Hours */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
             <div className="flex items-center gap-2.5 mb-6">
               <Clock className="w-5 h-5 text-amber-500 dark:text-amber-400" />
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Peak Hours</h2>
@@ -354,7 +348,7 @@ export default function StatsPage() {
           </div>
 
           {/* Day of Week */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
             <div className="flex items-center gap-2.5 mb-6">
               <Calendar className="w-5 h-5 text-blue-500 dark:text-blue-400" />
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">By Day of Week</h2>
@@ -459,7 +453,7 @@ export default function StatsPage() {
         {/* Demographics */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Sex Distribution */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
             <div className="flex items-center gap-2.5 mb-6">
               <Users className="w-5 h-5 text-rose-500 dark:text-rose-400" />
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Patients by Sex</h2>
@@ -499,7 +493,7 @@ export default function StatsPage() {
           </div>
 
           {/* Age Group Distribution */}
-          <div className="bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 md:p-8 shadow-sm">
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 md:p-6">
             <div className="flex items-center gap-2.5 mb-6">
               <Activity className="w-5 h-5 text-amber-500 dark:text-amber-400" />
               <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Patients by Age Group</h2>
@@ -519,27 +513,26 @@ export default function StatsPage() {
             )}
           </div>
         </div>
-      </div>
     </div>
   );
 }
 
-function KpiCard({ icon, iconBg, iconColor, value, label, badge, badgeColor, sub, trend, trendLabel, onClick }) {
+function KpiCard({ icon, value, label, badge, sub, trend, trendLabel, onClick }) {
   return (
     <div onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined} onKeyDown={onClick ? (e) => { if (e.key === 'Enter' || e.key === ' ') onClick(e); } : undefined}
-      className={`bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 p-6 shadow-sm hover:shadow-md dark:hover:shadow-gray-900/50 transition-shadow duration-200 ${onClick ? 'cursor-pointer text-left w-full active:scale-[0.98]' : ''}`}>
-      <div className="flex items-center justify-between mb-4">
-        <div className={`p-2.5 rounded-xl bg-gradient-to-br ${iconBg}`}>
-          <span className={iconColor}>{icon}</span>
+      className={`bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-5 transition-colors ${onClick ? 'cursor-pointer text-left w-full hover:border-gray-300 dark:hover:border-gray-700' : ''}`}>
+      <div className="flex items-center justify-between mb-3">
+        <div className="p-2 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
+          <span className="text-gray-600 dark:text-gray-300">{icon}</span>
         </div>
         {badge && (
-          <span className={`inline-flex items-center gap-1 text-xs font-medium ${badgeColor} px-2 py-0.5 rounded-full`}>
+          <span className="inline-flex items-center gap-1 text-xs font-medium bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 px-2 py-0.5 rounded-md">
             {badge}
           </span>
         )}
       </div>
-      <div className="text-3xl font-bold text-gray-900 dark:text-gray-100 mb-1">{value}</div>
-      <div className="text-sm text-gray-500 dark:text-gray-400">{label}</div>
+      <div className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-0.5">{value}</div>
+      <div className="text-xs font-medium text-gray-500 dark:text-gray-400">{label}</div>
       {sub && <div className="mt-1 text-xs text-gray-400 dark:text-gray-500">{sub}</div>}
       {trend !== undefined && (
         <div className={`mt-2 flex items-center gap-1 text-xs font-medium ${

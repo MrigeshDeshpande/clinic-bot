@@ -16,12 +16,13 @@ export default function SchedulePage() {
   const [selectedDate, setSelectedDate] = useState(null);
   const [blockReason, setBlockReason] = useState('');
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState('calendar'); // 'calendar' | 'blocked'
 
   const y = parseInt(viewDate.slice(0, 4), 10);
   const m = parseInt(viewDate.slice(5, 7), 10);
   const daysInMonth = new Date(y, m, 0).getDate();
   const firstDay = new Date(y, m - 1, 1).getDay();
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 
   const fetchBlocked = useCallback(async () => {
     try {
@@ -136,17 +137,46 @@ export default function SchedulePage() {
   }
 
   return (
-    <div className="animate-fade-in">
-      <div className="flex items-center gap-4 mb-6">
-        <div className="p-3 rounded-2xl bg-gradient-to-br from-violet-500 to-purple-600 shadow-lg shadow-violet-200 dark:shadow-violet-900/50">
-          <CalendarIcon className="w-6 h-6 text-white" />
-        </div>
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100 tracking-tight">Schedule</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">Manage blocked dates and clinic holidays</p>
-        </div>
+    <div className="animate-fade-in space-y-6 pb-10">
+      <div className="border-b border-gray-200 dark:border-gray-800 pb-5">
+        <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Schedule</h1>
+        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Manage blocked dates and clinic holidays</p>
       </div>
 
+      {/* Segmented Tabs */}
+      <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-1.5 flex items-center gap-1.5 max-w-md">
+        {[
+          { id: 'calendar', label: 'Calendar' },
+          { id: 'blocked', label: 'Blocked Dates', count: blockedDates.length },
+        ].map(tab => {
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                isActive
+                  ? 'bg-gray-900 text-white dark:bg-white dark:text-gray-900 shadow-sm'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800/70 hover:text-gray-900 dark:hover:text-gray-200'
+              }`}
+            >
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold leading-none ${
+                  isActive
+                    ? 'bg-blue-500 text-white dark:bg-blue-600'
+                    : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300'
+                }`}>
+                  {tab.count}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {activeTab === 'calendar' ? (
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Calendar */}
         <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-4">
@@ -278,38 +308,40 @@ export default function SchedulePage() {
             </div>
           )}
 
-          {/* Blocked Dates List */}
-          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Blocked Dates</h3>
-              <span className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">{blockedDates.length}</span>
-            </div>
-            {blockedDates.length === 0 ? (
-              <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-6">No blocked dates. All dates are available.</p>
-            ) : (
-              <div className="space-y-1.5 max-h-64 overflow-y-auto">
-                {blockedDates.map(b => (
-                  <div key={b.date} className="flex items-center justify-between py-2 px-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors group">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-1.5 h-1.5 rounded-full bg-red-400 shrink-0" />
-                      <span className="text-base text-gray-700 dark:text-gray-300">
-                        {formatDateShort(b.date)}
-                      </span>
-                      {b.reason && <span className="text-sm text-gray-400 dark:text-gray-500">— {b.reason}</span>}
-                    </div>
-                    <button
-                      onClick={() => handleUnblock(b.date)}
-                      className="px-3 py-1.5 text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all shrink-0"
-                    >
-                      Unblock
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
         </div>
       </div>
+      ) : (
+        /* Blocked Dates List Tab */
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-sm p-5">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Blocked Dates</h3>
+            <span className="text-xs font-medium text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-2 py-0.5 rounded-full">{blockedDates.length}</span>
+          </div>
+          {blockedDates.length === 0 ? (
+            <p className="text-sm text-gray-400 dark:text-gray-500 text-center py-8">No blocked dates. All dates are available.</p>
+          ) : (
+            <div className="divide-y divide-gray-100 dark:divide-gray-800">
+              {blockedDates.map(b => (
+                <div key={b.date} className="flex items-center justify-between py-3 px-2 hover:bg-gray-50 dark:hover:bg-gray-800/50 rounded-lg transition-colors">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span className="w-2 h-2 rounded-full bg-red-400 shrink-0" />
+                    <span className="text-sm font-medium text-gray-800 dark:text-gray-200">
+                      {formatDateShort(b.date)}
+                    </span>
+                    {b.reason && <span className="text-xs text-gray-400 dark:text-gray-500">— {b.reason}</span>}
+                  </div>
+                  <button
+                    onClick={() => handleUnblock(b.date)}
+                    className="h-7 px-3 text-xs font-medium rounded-lg border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors shrink-0 cursor-pointer"
+                  >
+                    Unblock
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

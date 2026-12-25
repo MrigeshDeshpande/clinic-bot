@@ -3,7 +3,7 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { DollarSign, CalendarDays, Clock, XCircle, Plus, Users, LayoutGrid, Columns3, ChevronUp, ChevronDown, Search, CheckCircle2, X, Zap, Stethoscope, UserRound } from 'lucide-react';
+import { DollarSign, CalendarDays, Clock, XCircle, Plus, Users, LayoutGrid, Columns3, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Search, CheckCircle2, X, Zap, Stethoscope, UserRound, ListTodo } from 'lucide-react';
 import Calendar from '@/components/Calendar';
 import WeekView from '@/components/WeekView';
 import DayTimeline from '@/components/DayTimeline';
@@ -17,11 +17,11 @@ import { parseDateOnly, formatDateLong, formatDateShort } from '@/lib/date';
 import { fetchCached, invalidateFetchCache } from '@/lib/clientFetchCache';
 
 function StatusBadge({ status, arrivalStatus }) {
-  if (status === 'completed') return <span className="px-3 py-1 rounded-full text-sm font-medium bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800">Completed</span>;
-  if (status === 'no_show') return <span className="px-3 py-1 rounded-full text-sm font-medium bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800">No Show</span>;
-  if (arrivalStatus === 'called') return <span className="px-3 py-1 rounded-full text-sm font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800">In Session</span>;
-  if (arrivalStatus === 'arrived') return <span className="px-3 py-1 rounded-full text-sm font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800">Waiting</span>;
-  return <span className="px-3 py-1 rounded-full text-sm font-medium bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700">Scheduled</span>;
+  if (status === 'completed') return <span className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-medium bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800 whitespace-nowrap">Completed</span>;
+  if (status === 'no_show') return <span className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-medium bg-red-50 dark:bg-red-900/30 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-800 whitespace-nowrap">No Show</span>;
+  if (arrivalStatus === 'called') return <span className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400 border border-blue-200 dark:border-blue-800 whitespace-nowrap">In Session</span>;
+  if (arrivalStatus === 'arrived') return <span className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 whitespace-nowrap">Waiting</span>;
+  return <span className="inline-flex items-center h-7 px-2.5 rounded-md text-xs font-medium bg-gray-50 dark:bg-gray-800 text-gray-600 dark:text-gray-400 border border-gray-200 dark:border-gray-700 whitespace-nowrap">Scheduled</span>;
 }
 
 const CARD_STYLE_MAP = {
@@ -263,9 +263,10 @@ function QuickBookForm({ date, time, onClose, onBooked }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="p-6 space-y-5">
+    <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
       {/* Patient Name with Search */}
-      <div className="relative">
+      <div className="relative sm:col-span-2">
         <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1.5">Patient Name *</label>
         <div className="relative">
           <svg className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -443,6 +444,7 @@ function QuickBookForm({ date, time, onClose, onBooked }) {
           </svg>
         </div>
         <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1">Final treatment is decided during the visit.</p>
+      </div>
       </div>
 
       {error && (
@@ -721,7 +723,7 @@ export default function DashboardPage() {
   const [slotDefinitions, setSlotDefinitions] = useState(null);
   const [loading, setLoading] = useState(true);
   const [overviewError, setOverviewError] = useState(null);
-  const [viewMode, setViewMode] = useState('day');
+  const [viewMode, setViewMode] = useState('agenda');
   const [bookingModal, setBookingModal] = useState({ open: false, time: null });
   const [refreshKey, setRefreshKey] = useState(0);
   const [recentBookings, setRecentBookings] = useState([]);
@@ -880,87 +882,82 @@ export default function DashboardPage() {
     );
   }
 
+  const attentionCount = (attentionData?.overdue_followups?.length || 0)
+    + (attentionData?.incomplete_treatments?.length || 0)
+    + (attentionData?.pending_payments?.length || 0);
+
   return (
-    <div className="animate-fade-in">
+    <div className="animate-fade-in space-y-6 pb-10">
       {/* Header */}
-      <div className="py-3 mb-6 border-b border-gray-100 dark:border-gray-800 transition-all">
-        {/* Row 1: Title + Actions */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+      <div className="pb-4 border-b border-gray-200 dark:border-gray-800">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 mb-3">
           <div className="min-w-0">
-            <h1 className="text-xl font-bold text-gray-900 dark:text-gray-100 tracking-tight leading-none">Dashboard</h1>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1.5 leading-tight">{formatDateLong(selectedDate)}</p>
-            {nextAppointment && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5 leading-tight">
-                Next: <span className="font-medium text-gray-700 dark:text-gray-300">{nextAppointment.time}</span> · {nextAppointment.patient_name}
-              </p>
-            )}
+            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">Today&apos;s Clinic</h1>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+              {formatDateLong(selectedDate)}
+              {nextAppointment && (
+                <> · Next: <span className="font-medium text-gray-700 dark:text-gray-300">{nextAppointment.time}</span> {nextAppointment.patient_name}</>
+              )}
+            </p>
           </div>
-          <div className="flex flex-col md:flex-row items-stretch md:items-center gap-2.5 w-full md:w-auto">
-            <button
-              onClick={() => setBookingModal({ open: true, time: null })}
-              className="flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white text-xs font-semibold rounded-xl transition-all shadow-md shadow-teal-600/15 dark:shadow-none active:scale-[0.98] cursor-pointer border border-teal-500/10 w-full md:w-auto"
-            >
-              <Plus className="w-3.5 h-3.5 text-teal-100" />
-              New Appointment
-            </button>
-            <div className="flex items-center bg-gray-100 dark:bg-gray-800 rounded-xl p-0.5 w-full md:w-auto justify-between">
-              {[['month', 'Month', CalendarDays], ['week', 'Week', Columns3], ['day', 'Day', LayoutGrid]].map(([mode, label, Icon]) => (
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 w-full md:w-auto">
+            <div className="grid grid-cols-2 sm:flex items-center gap-2">
+              <button
+                onClick={() => setShowWalkIn({ date: null, time: null })}
+                className="h-9 px-3 inline-flex items-center justify-center gap-1.5 bg-white dark:bg-gray-900 hover:bg-gray-50 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200 dark:border-gray-700 text-xs font-medium rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Zap className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                Walk-In
+              </button>
+              <button
+                onClick={() => setBookingModal({ open: true, time: null })}
+                className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                New Appointment
+              </button>
+            </div>
+            <div className="grid grid-cols-3 sm:flex items-center h-9 bg-gray-100 dark:bg-gray-800 rounded-lg p-0.5 border border-gray-200/60 dark:border-gray-700/60">
+              {[['agenda', 'Agenda', ListTodo], ['week', 'Week', Columns3], ['month', 'Month', CalendarDays]].map(([mode, label, Icon]) => (
                 <button
                   key={mode}
                   data-view={mode}
                   onClick={() => setViewMode(mode)}
-                  className={`flex-1 md:flex-none z-10 flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all duration-150 cursor-pointer ${
+                  className={`h-full flex items-center justify-center gap-1.5 px-2 sm:px-2.5 rounded-md text-xs font-medium transition-colors cursor-pointer whitespace-nowrap ${
                     viewMode === mode
-                      ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
                       : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                   }`}
                 >
-                  <Icon className="w-3.5 h-3.5" />
-                  {label}
+                  <Icon className="w-3.5 h-3.5 shrink-0 hidden sm:inline" />
+                  <span>{label}</span>
                 </button>
               ))}
             </div>
           </div>
         </div>
 
-        {/* Row 2: KPI Strip */}
+        {/* Compact Status Strip */}
         {!loading && (
-          <div className="grid grid-cols-3 gap-2 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100/60 dark:bg-gray-800/40 rounded-full border border-gray-200/40 dark:border-gray-700/30 justify-center sm:justify-start">
-              <div className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-              <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Total</span>
-              <span className="text-xs font-bold text-gray-900 dark:text-gray-100">{appointments.length}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-amber-50/60 dark:bg-amber-950/20 rounded-full border border-amber-200/40 dark:border-amber-800/20 justify-center sm:justify-start">
-              <div className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
-              <span className="text-[11px] font-medium text-amber-600 dark:text-amber-400">Waiting</span>
-              <span className="text-xs font-bold text-amber-700 dark:text-amber-300">{totals.waiting || 0}</span>
-            </div>
-            <div className="flex items-center gap-1.5 px-3 py-1.5 bg-blue-50/60 dark:bg-blue-950/20 rounded-full border border-blue-200/40 dark:border-blue-800/20 justify-center sm:justify-start">
-              <div className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
-              <span className="text-[11px] font-medium text-blue-600 dark:text-blue-400">In Session</span>
-              <span className="text-xs font-bold text-blue-700 dark:text-blue-300">{totals.in_session || 0}</span>
-            </div>
-            <div className="col-span-2 sm:col-span-1 flex items-center gap-1.5 px-3 py-1.5 bg-slate-100/60 dark:bg-slate-800/40 rounded-full border border-slate-200/40 dark:border-slate-700/30 justify-center sm:justify-start">
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-              <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">Completed</span>
-              <span className="text-xs font-bold text-gray-900 dark:text-gray-100">{totals.completed || 0}</span>
-            </div>
-            <div className="col-span-1 flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50/60 dark:bg-emerald-950/20 rounded-full border border-emerald-200/40 dark:border-emerald-800/20 justify-center sm:justify-start">
-              <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400">Revenue</span>
-              <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">{formatCurrency(todayRevenue)}</span>
-            </div>
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 text-xs">
+            <span className="inline-flex items-center justify-between sm:justify-start gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300">
+              <span>Total</span> <strong className="text-gray-900 dark:text-gray-100">{appointments.length}</strong>
+            </span>
+            <span className="inline-flex items-center justify-between sm:justify-start gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300">
+              <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-amber-500" />Waiting</span> <strong className="text-gray-900 dark:text-gray-100">{totals.waiting || 0}</strong>
+            </span>
+            <span className="inline-flex items-center justify-between sm:justify-start gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300">
+              <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-blue-500" />In Session</span> <strong className="text-gray-900 dark:text-gray-100">{totals.in_session || 0}</strong>
+            </span>
+            <span className="inline-flex items-center justify-between sm:justify-start gap-1.5 px-2.5 py-1.5 sm:py-1 rounded-md bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 dark:text-gray-300">
+              <span className="inline-flex items-center gap-1.5"><span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />Completed</span> <strong className="text-gray-900 dark:text-gray-100">{totals.completed || 0}</strong>
+            </span>
           </div>
         )}
       </div>
 
-      {!loading && attentionData && (
-        <AttentionPanel data={attentionData} />
-      )}
-
       {!loading && nextActionable && (
-        <div className="mb-6 bg-white dark:bg-gray-900 rounded-2xl border border-emerald-200/70 dark:border-emerald-800/50 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+        <div className="bg-white dark:bg-gray-900 rounded-xl border border-blue-200 dark:border-blue-800/70 p-5 flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-100 dark:border-emerald-800 flex items-center justify-center shrink-0">
               <Stethoscope className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
@@ -978,21 +975,21 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2 sm:shrink-0">
+          <div className={`grid gap-2 w-full sm:w-auto sm:flex sm:items-center sm:shrink-0 ${nextActionable.patient_id ? 'grid-cols-2' : 'grid-cols-1'}`}>
             {nextActionable.patient_id && (
               <button
                 onClick={() => router.push(`/dashboard/patients/${nextActionable.patient_id}`)}
-                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-medium rounded-xl border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+                className="h-9 px-3.5 inline-flex items-center justify-center gap-1.5 text-xs font-medium rounded-lg border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer whitespace-nowrap"
               >
-                <UserRound className="w-3.5 h-3.5" />
+                <UserRound className="w-3.5 h-3.5 shrink-0" />
                 Chart
               </button>
             )}
             <button
               onClick={() => router.push(`/dashboard/visit?appointmentId=${nextActionable.id}&mode=completeAppointment`)}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors"
+              className="h-9 px-4 inline-flex items-center justify-center gap-1.5 text-xs font-semibold rounded-lg bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Stethoscope className="w-3.5 h-3.5" />
+              <Stethoscope className="w-3.5 h-3.5 shrink-0" />
               Start Visit
             </button>
           </div>
@@ -1031,6 +1028,161 @@ export default function DashboardPage() {
             </div>
           </div>
         </div>
+      ) : viewMode === 'agenda' ? (
+        <div className="space-y-5">
+          {/* Compact 7-day strip (replaces giant calendar for daily doctor use) */}
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-2 sm:p-3 flex flex-col sm:flex-row sm:items-center gap-2">
+            {(() => {
+              const base = parseDateOnly(selectedDate) || new Date();
+              const todayStr = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+              const days = Array.from({ length: 7 }, (_, i) => {
+                const dt = new Date(base);
+                dt.setDate(base.getDate() - 1 + i);
+                const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+                const dayLabel = dt.toLocaleDateString('en-IN', { weekday: 'short' });
+                const numLabel = dt.getDate();
+                const hasAppts = Boolean(datesData?.[iso]?.booked || datesData?.[iso]?.count);
+                return { iso, dayLabel, numLabel, isToday: iso === todayStr, hasAppts };
+              });
+              const shiftWeek = (delta) => {
+                const dt = new Date(base);
+                dt.setDate(base.getDate() + delta);
+                setSelectedDate(`${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`);
+              };
+              return (
+                <>
+                  <div className="flex items-center gap-1 flex-1 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => shiftWeek(-7)}
+                      className="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0 cursor-pointer"
+                      title="Previous week"
+                    >
+                      <ChevronLeft className="w-4 h-4" />
+                    </button>
+                    <div className="grid grid-cols-7 gap-1 flex-1 min-w-0">
+                      {days.map(d => {
+                        const active = d.iso === selectedDate;
+                        return (
+                          <button
+                            key={d.iso}
+                            type="button"
+                            onClick={() => setSelectedDate(d.iso)}
+                            className={`flex flex-col items-center py-1.5 px-1 sm:px-2 rounded-lg transition-colors cursor-pointer ${
+                              active
+                                ? 'bg-blue-600 text-white'
+                                : d.isToday
+                                  ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 hover:bg-blue-100 dark:hover:bg-blue-900/30'
+                                  : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                            }`}
+                          >
+                            <span className={`text-[10px] uppercase font-medium ${active ? 'text-blue-100' : 'text-gray-400 dark:text-gray-500'}`}>
+                              <span className="sm:hidden">{d.dayLabel.slice(0, 1)}</span>
+                              <span className="hidden sm:inline">{d.dayLabel}</span>
+                            </span>
+                            <span className="text-xs sm:text-sm font-semibold leading-tight">{d.numLabel}</span>
+                            <span className={`w-1 h-1 rounded-full mt-0.5 ${d.hasAppts ? (active ? 'bg-white' : 'bg-blue-500') : 'bg-transparent'}`} />
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => shiftWeek(7)}
+                      className="p-1.5 sm:p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 shrink-0 cursor-pointer"
+                      title="Next week"
+                    >
+                      <ChevronRight className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDate(todayStr)}
+                    className="w-full sm:w-auto h-9 px-3 rounded-lg text-xs font-medium border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 shrink-0 cursor-pointer"
+                  >
+                    Today
+                  </button>
+                </>
+              );
+            })()}
+          </div>
+
+          {/* Clean Clinical Agenda List */}
+          <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 divide-y divide-gray-100 dark:divide-gray-800">
+            {appointments.length === 0 ? (
+              <div className="py-12 px-4 text-center">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-300">No patients scheduled for {formatDateShort(selectedDate)}</p>
+                <p className="text-xs text-gray-400 dark:text-gray-500 mt-1">Book an appointment or start a walk-in visit</p>
+                <div className="mt-4 flex items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowWalkIn({ date: selectedDate, time: null })}
+                    className="px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                  >
+                    Walk-In
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookingModal({ open: true, time: null })}
+                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 cursor-pointer"
+                  >
+                    New Appointment
+                  </button>
+                </div>
+              </div>
+            ) : (
+              [...appointments]
+                .sort((a, b) => {
+                  const statusOrder = (x) => (x.status === 'confirmed' ? (x.arrival_status === 'called' ? 0 : x.arrival_status === 'arrived' ? 1 : 2) : x.status === 'completed' ? 3 : 4);
+                  const d = statusOrder(a) - statusOrder(b);
+                  return d !== 0 ? d : (a.time || '99:99').localeCompare(b.time || '99:99');
+                })
+                .map(a => {
+                  const txLabel = Array.isArray(a?.treatments) && a.treatments.length > 0 ? a.treatments.join(' + ') : a.treatment || 'Consultation';
+                  const isDone = a.status === 'completed';
+                  return (
+                    <div
+                      key={a.id}
+                      onClick={() => handleAppointmentSelect(a)}
+                      className={`px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors cursor-pointer ${isDone ? 'opacity-70' : ''}`}
+                    >
+                      <div className="flex items-center gap-3 sm:gap-4 min-w-0 flex-1">
+                        <span className="w-12 sm:w-14 shrink-0 text-xs font-semibold tabular-nums text-gray-500 dark:text-gray-400">
+                          {a.time ? a.time.slice(0, 5) : 'Walk-in'}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                            {a.is_priority ? '★ ' : ''}{a.patient_name || 'Patient'}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{txLabel}</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-between sm:justify-end gap-2.5 shrink-0 pl-15 sm:pl-0" onClick={e => e.stopPropagation()}>
+                        <StatusBadge status={a.status} arrivalStatus={a.arrival_status} />
+                        {a.status === 'confirmed' ? (
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/dashboard/visit?appointmentId=${a.id}&mode=completeAppointment`)}
+                            className="h-8 px-3 inline-flex items-center justify-center rounded-lg text-xs font-semibold bg-gray-900 dark:bg-white text-white dark:text-gray-900 hover:bg-gray-800 dark:hover:bg-gray-100 cursor-pointer whitespace-nowrap"
+                          >
+                            {a.arrival_status === 'called' ? 'Resume' : 'Start Visit'}
+                          </button>
+                        ) : a.status === 'completed' ? (
+                          <button
+                            type="button"
+                            onClick={() => router.push(`/dashboard/visit?appointmentId=${a.id}&mode=editCompletedVisit`)}
+                            className="h-8 px-3 inline-flex items-center justify-center rounded-lg text-xs font-medium border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer whitespace-nowrap"
+                          >
+                            Edit
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })
+            )}
+          </div>
+        </div>
       ) : viewMode === 'month' ? (
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
         {/* Calendar */}
@@ -1059,7 +1211,7 @@ export default function DashboardPage() {
           onSelectAppointment={handleAppointmentSelect}
         />
       </div>
-      ) : viewMode === 'week' ? (
+      ) : (
         <div className="mb-8">
           <WeekView
             selectedDate={selectedDate}
@@ -1070,194 +1222,13 @@ export default function DashboardPage() {
             onWalkInSlot={(date, time) => setShowWalkIn({ date, time })}
           />
         </div>
-      ) : (
-        <div className="mb-8">
-          <DayTimeline
-            selectedDate={selectedDate}
-            onDateSelect={setSelectedDate}
-            onRefresh={() => setRefreshKey(k => k + 1)}
-            onAppointmentSelect={handleAppointmentSelect}
-            onBookSlot={(date, time) => setBookingModal({ open: true, time })}
-            onWalkInSlot={(date, time) => setShowWalkIn({ date, time })}
-          />
-        </div>
-      )
-      }
-
-      {/* FAB — quick walk-in only; global booking stays in the header */}
-      <button
-        onClick={() => setShowWalkIn({ date: null, time: null })}
-        title="Quick Walk-In"
-        aria-label="Quick Walk-In"
-        className="fixed bottom-6 right-6 z-40 w-12 h-12 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-full shadow-xl shadow-gray-900/20 dark:shadow-white/10 flex items-center justify-center transition-all duration-200 hover:scale-110 active:scale-95"
-      >
-        <Zap className="w-5 h-5" />
-      </button>
-
-      {/* Financial Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-        {[
-          { key: 'revenue', label: "Today's Revenue", value: formatCurrency(todayRevenue), link: '/dashboard/stats' },
-          { key: 'outstanding', label: 'Outstanding Amount', value: formatCurrency(todayPending), link: '/dashboard/appointments?status=completed' },
-        ].map(card => {
-          const style = CARD_STYLE_MAP[card.key === 'outstanding' ? (todayPending > 0 ? 'waiting' : 'completed') : 'revenue'];
-          return (
-            <button
-              key={card.key}
-              onClick={() => router.push(card.link)}
-              className={`relative overflow-hidden w-full text-left bg-white dark:bg-gray-900 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm p-5 hover:-translate-y-0.5 transition-all duration-300 group cursor-pointer active:scale-[0.98] ${style.hoverBg} ${style.hoverBorder} ${style.hoverGlow}`}
-            >
-              <div className={`absolute -right-3 -bottom-3 w-20 h-20 pointer-events-none transition-all duration-500 ease-out group-hover:scale-125 group-hover:rotate-12 ${style.iconColor}`}>
-                <div className="w-full h-full opacity-[0.12] dark:opacity-[0.06] flex items-center justify-center">
-                  <DollarSign className="w-14 h-14" />
-                </div>
-              </div>
-              <div className="relative z-10 flex flex-col h-full justify-between">
-                <div>
-                  <span className={`text-xs font-bold tracking-wider uppercase ${style.accentText}`}>
-                    {card.label}
-                  </span>
-                  <p className="text-3xl font-extrabold tracking-tight mt-2 text-gray-900 dark:text-gray-100">
-                    {card.value}
-                  </p>
-                </div>
-              </div>
-              <div className={`absolute bottom-0 left-0 right-0 h-1 ${style.accentBar} transform scale-x-0 group-hover:scale-x-100 transition-transform duration-300 origin-left`} />
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Today's Collection Breakdown */}
-      {completed.length > 0 && (
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm p-4 mb-8">
-          <div className="flex items-center gap-2 mb-3">
-            <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-900/30">
-              <svg className="w-4 h-4 text-emerald-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" /></svg>
-            </div>
-              <span className="text-base font-semibold text-gray-700 dark:text-gray-300">Today&apos;s Collection</span>
-            <span className="text-xs text-gray-400 dark:text-gray-500">{completed.length} completed visits</span>
-          </div>
-          <div className="grid grid-cols-2 gap-4 sm:flex sm:flex-wrap sm:items-center sm:gap-x-6 sm:gap-y-2">
-            <div>
-              <span className="text-xs text-gray-500 dark:text-gray-400 uppercase">Collected</span>
-              <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{formatCurrency(todayCollected)}</p>
-            </div>
-            <div className="hidden sm:block w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div>
-              <span className="text-xs text-gray-500 dark:text-gray-400 uppercase">Pending</span>
-              <p className="text-lg font-bold text-amber-500 dark:text-amber-400">{formatCurrency(todayPending)}</p>
-            </div>
-            <div className="hidden sm:block w-px h-8 bg-gray-200 dark:bg-gray-700" />
-            <div className="col-span-2 sm:col-span-1 flex gap-4">
-              {Object.entries(paymentMethods).map(([method, count]) => (
-                <div key={method} className="text-left sm:text-center">
-                  <span className="text-xs text-gray-400 dark:text-gray-500 uppercase block">{method}</span>
-                  <span className="text-sm font-semibold text-gray-700 dark:text-gray-300">{count}</span>
-                </div>
-              ))}
-            </div>
-            {todayPending > 0 && (
-              <div className="col-span-2 sm:col-span-1 sm:ml-auto">
-                <button onClick={() => router.push('/dashboard/due-reminders')}
-                  className="w-full sm:w-auto px-3.5 py-2 text-xs font-semibold bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded-xl border border-amber-200 dark:border-amber-700 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all active:scale-[0.98] cursor-pointer">
-                  Collect Pending
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
       )}
-
-      {/* Upcoming & Recent Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 transition-colors duration-200">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-blue-500 animate-dot-pulse" />
-              <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Upcoming</h2>
-            </div>
-            <Link href="/dashboard/appointments" className="text-sm text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 font-medium transition-colors">
-              View all →
-            </Link>
-          </div>
-          {confirmed.length === 0 ? (
-            <p className="text-gray-400 dark:text-gray-500 text-sm py-8 text-center">No appointments for this date.</p>
-          ) : (
-            <div className="space-y-1">
-              {confirmed.slice(0, 5).map((a, i) => (
-                <div key={a.id} className={`flex items-start justify-between gap-2 py-3 px-3 -mx-3 rounded-lg transition-colors ${recentBookings.some(b => b.id === a.id) ? 'bg-blue-50/80 dark:bg-blue-900/20 ring-1 ring-blue-200 dark:ring-blue-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50'}`}>
-                  <div className="flex items-center gap-3 min-w-0 flex-1">
-                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-semibold ${recentBookings.some(b => b.id === a.id) ? 'bg-blue-500 text-white shadow-sm' : 'bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-900/50 dark:to-blue-800/50 text-blue-700 dark:text-blue-300'}`}>
-                      {(a.patient_name || 'P')[0].toUpperCase()}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-base font-medium text-gray-900 dark:text-gray-100 truncate">
-                        {a.is_priority ? '⭐ ' : ''}
-                        {a.patient_id ? (
-                          <Link href={`/dashboard/patients/${a.patient_id}`} className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline">
-                            {a.patient_name || 'Patient'}
-                          </Link>
-                        ) : (
-                          a.patient_name || 'Patient'
-                        )}
-                        {recentBookings.some(b => b.id === a.id) && (
-                          <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 dark:bg-blue-800/50 text-blue-700 dark:text-blue-300 animate-scale-in">New</span>
-                        )}
-                      </p>
-                      <p className="text-sm text-gray-400 dark:text-gray-500 truncate">{a.time?.slice(0, 5)} — {Array.isArray(a?.treatments) && a.treatments.length > 0 ? a.treatments.join(' + ') : a.treatment || 'Visit'}</p>
-                    </div>
-                  </div>
-                  <StatusBadge status={a.status} arrivalStatus={a.arrival_status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-100 dark:border-gray-800 shadow-sm p-6 transition-colors duration-200">
-          <div className="flex items-center gap-2 mb-4">
-            <div className="w-2 h-2 rounded-full bg-green-500 animate-dot-pulse" />
-            <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">Recent Activity</h2>
-          </div>
-          {completed.length === 0 ? (
-            <p className="text-gray-400 dark:text-gray-500 text-sm py-8 text-center">No completed visits for this date.</p>
-          ) : (
-            <div className="space-y-1">
-              {completed.slice(0, 5).reverse().map(a => (
-                <div key={a.id} className="flex items-center justify-between py-3 px-3 -mx-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-br from-green-50 to-green-100 dark:from-green-900/50 dark:to-green-800/50 flex items-center justify-center text-xs font-semibold text-green-700 dark:text-green-300">
-                      {(a.patient_name || 'P')[0].toUpperCase()}
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-base font-medium text-gray-900 dark:text-gray-100 truncate">
-                        {a.patient_id ? (
-                          <Link href={`/dashboard/patients/${a.patient_id}`} className="hover:text-blue-600 dark:hover:text-blue-400 hover:underline">
-                            {a.patient_name || 'Patient'}
-                          </Link>
-                        ) : (
-                          a.patient_name || 'Patient'
-                        )}
-                      </p>
-                      <p className="text-sm text-gray-400 dark:text-gray-500 truncate">{Array.isArray(a?.treatments) && a.treatments.length > 0 ? a.treatments.join(' + ') : a.treatment || 'Visit'} — ₹{(a.consultation_fee || 0) + (a.treatment_charges || 0) + (a.medicine_charges || 0)}</p>
-                    </div>
-                  </div>
-                  <StatusBadge status={a.status} />
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-
-
 
       {/* Quick Booking Modal — Enhanced */}
       {bookingModal.open && (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center animate-backdrop-in">
           <div className="absolute inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={() => setBookingModal({ open: false, time: null })} />
-          <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl dark:shadow-gray-900/80 border border-gray-200 dark:border-gray-700 w-full max-w-md mx-4 max-h-[90vh] flex flex-col overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+          <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl dark:shadow-gray-900/80 border border-gray-200 dark:border-gray-700 w-full max-w-2xl mx-3 sm:mx-4 max-h-[90dvh] flex flex-col overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
             <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-3">
                 <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center shadow-md">

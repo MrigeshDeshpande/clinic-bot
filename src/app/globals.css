@@ -70,12 +70,12 @@
 }
 
 .dark {
-  --background: #000000;
-  --foreground: #ffffff;
+  --background: #0b0f17;
+  --foreground: #f8fafc;
 
   /* grays for dark mode - consistent with standard tailwind semantics:
-     50 is lightest/white, 950 is darkest/black */
-  --gray-50: #ffffff;
+     50 is lightest/white, 950 is darkest/slate */
+  --gray-50: #f8fafc;
   --gray-100: #f1f5f9;
   --gray-200: #e2e8f0;
   --gray-300: #cbd5e1;
@@ -83,9 +83,9 @@
   --gray-500: #64748b;
   --gray-600: #475569;
   --gray-700: #334155;
-  --gray-800: #1c222c; /* dark border */
-  --gray-900: #0a0c10; /* dark card surface */
-  --gray-950: #000000; /* dark page background */
+  --gray-800: #1f2937; /* dark border */
+  --gray-900: #111827; /* dark card surface */
+  --gray-950: #0b0f17; /* dark page background */
 
   /* Teal overrides (#00828a) */
   --blue-50: #e6f7f8;
@@ -331,6 +331,42 @@ textarea {
 .scrollbar-none {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+/* ─── Interactive cursors & native PWA touch feel ─── */
+@layer base {
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  a[href],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="file"]:not(:disabled),
+  input[type="submit"]:not(:disabled),
+  input[type="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled {
+    cursor: not-allowed;
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    border-radius: 0.5rem;
+  }
 }
 
 /* ─── Print styles ─── */

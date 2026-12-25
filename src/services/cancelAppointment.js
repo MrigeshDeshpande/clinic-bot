@@ -1,3 +1,5 @@
+import { notifyActivity } from '@/lib/messageEvents';
+
 export async function cancelAppointment(sql, id, reason) {
   const [appointment] = await sql`
     UPDATE appointments SET
@@ -8,7 +10,7 @@ export async function cancelAppointment(sql, id, reason) {
       compiled_document_key = NULL,
       updated_at = NOW()
     WHERE id = ${id} AND status = 'confirmed'
-    RETURNING id, status, cancelled_at, cancellation_reason
+    RETURNING id, status, cancelled_at, cancellation_reason, patient_name, patient_id
   `;
   if (!appointment) {
     throw Object.assign(
@@ -16,5 +18,11 @@ export async function cancelAppointment(sql, id, reason) {
       { status: 400 }
     );
   }
+  notifyActivity({
+    type: 'appointment_cancelled',
+    title: `Appointment cancelled · ${appointment.patient_name || 'Patient'}`,
+    detail: reason || 'Cancelled',
+    patientId: appointment.patient_id,
+  });
   return appointment;
 }

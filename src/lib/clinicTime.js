@@ -1,7 +1,7 @@
 import { CLINIC } from '@/config/clinic';
 
 export function getClinicNow() {
-  const str = new Date().toLocaleString('en-CA', { timeZone: CLINIC.timeZone });
+  const str = new Date().toLocaleDateString('en-CA', { timeZone: CLINIC.timeZone });
   return new Date(str + 'T00:00:00');
 }
 

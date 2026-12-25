@@ -3,6 +3,7 @@ import { getSql } from '@/db/pool';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getCached, setCache } from '@/lib/dataCache';
+import { expandPhoneVariants } from '@/lib/phone';
 
 export async function GET(req, { params }) {
   const rateErr = checkRateLimit(req);
@@ -13,10 +14,13 @@ export async function GET(req, { params }) {
     const { searchParams } = new URL(req.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '200', 10), 500);
     const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
+    const fresh = searchParams.get('fresh') === '1';
 
     const cacheKey = `patient_messages:${id}:${limit}:${offset}`;
-    const cached = getCached(cacheKey, 30_000);
-    if (cached) return NextResponse.json(cached);
+    if (!fresh) {
+      const cached = getCached(cacheKey, 30_000);
+      if (cached) return NextResponse.json(cached);
+    }
 
     // Get patient's wa_id first
     const patientRows = await sql`
@@ -30,8 +34,8 @@ export async function GET(req, { params }) {
     const waId = patientRows[0].wa_id;
     const phone = patientRows[0].phone;
 
-    // Search by wa_id or phone
-    const searchIds = [waId, phone].filter(Boolean);
+    // Search by wa_id or phone (including 10-digit / 91 / +91 variants)
+    const searchIds = expandPhoneVariants(waId, phone);
     if (searchIds.length === 0) {
       return NextResponse.json({ messages: [] });
     }

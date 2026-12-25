@@ -26,15 +26,20 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
   const [scale, setScale] = useState(0.6);
 
   useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
     function calcScale() {
-      if (!containerRef.current) return;
-      const w = containerRef.current.clientWidth;
-      const h = containerRef.current.clientHeight;
-      setScale(Math.min(w / A4_W, 1));
+      const w = el.clientWidth;
+      if (w > 0) setScale(Math.min(w / A4_W, 1));
     }
     calcScale();
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(calcScale) : null;
+    if (ro) ro.observe(el);
     window.addEventListener('resize', calcScale);
-    return () => window.removeEventListener('resize', calcScale);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener('resize', calcScale);
+    };
   }, []);
 
   const primaryColor = '#0d1b2a';
@@ -53,7 +58,7 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
   const scaledH = A4_H * scale;
 
   return (
-    <div className="w-full md:w-[680px] bg-white dark:bg-gray-900 border-l border-gray-200 dark:border-gray-700 h-full flex flex-col shadow-2xl" style={{ fontFamily: "'Poppins', 'DejaVu Sans', system-ui, sans-serif" }}>
+    <div className="w-full bg-white dark:bg-gray-900 h-full flex flex-col" style={{ fontFamily: "'Poppins', 'DejaVu Sans', system-ui, sans-serif" }}>
       {/* Header */}
       <div className="sticky top-0 z-10 flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50">
         <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Prescription Preview</span>
@@ -72,9 +77,9 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
         </div>
       </div>
       {/* Scaled A4 page */}
-      <div ref={containerRef} className="flex-1 overflow-y-auto flex items-start justify-center bg-white dark:bg-gray-900">
+      <div ref={containerRef} className="flex-1 overflow-y-auto scrollbar-none flex items-start justify-center bg-white dark:bg-gray-900">
         <div style={{ width: scaledW, height: scaledH, overflow: 'hidden', boxShadow: '0 4px 24px rgba(0,0,0,0.12)', borderRadius: 2, flexShrink: 0 }}>
-          <div style={{ width: A4_W, height: A4_H, transform: `scale(${scale})`, transformOrigin: 'top left', background: '#fff', color: '#111827' }}>
+          <div style={{ width: A4_W, height: A4_H, transform: `scale(${scale})`, transformOrigin: 'top left', background: '#fff', color: '#111827', display: 'flex', flexDirection: 'column' }}>
             <PrescriptionHeader />
 
             {/* === PATIENT INFO === */}
@@ -269,7 +274,7 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
             </div>
 
             {/* === STICKY FOOTER === */}
-            <div style={{ background: primaryColor, color: '#fff', padding: '6px 28px', fontSize: 8, lineHeight: 1.4, marginTop: 16 }}>
+            <div style={{ background: primaryColor, color: '#fff', padding: '6px 28px', fontSize: 8, lineHeight: 1.4, marginTop: 'auto' }}>
               <span style={{ fontWeight: 700 }}>NOTE:</span>{' '}
               Please inform the doctor of any medical conditions (BP, Diabetes, Thyroid, Asthma, Allergies, Pregnancy, HIV, etc.) before treatment.
             </div>

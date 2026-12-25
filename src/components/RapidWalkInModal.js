@@ -25,6 +25,8 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
   const [selectedPatient, setSelectedPatient] = useState(null);
   const [searchResults, setSearchResults] = useState([]);
   const [searchState, setSearchState] = useState('idle');
+  const [phoneMatches, setPhoneMatches] = useState([]);
+  const [addingFamilyMember, setAddingFamilyMember] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [method, setMethod] = useState('');
   const [saving, setSaving] = useState(false);
@@ -74,6 +76,26 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
     return () => { clearTimeout(timer); abort.abort(); };
   }, [name, selectedPatient]);
 
+  // Lookup existing family members when typing a phone number
+  useEffect(() => {
+    if (phone.length < 6 || selectedPatient) {
+      setPhoneMatches([]);
+      return;
+    }
+    const abort = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/dashboard/patients/search?q=${encodeURIComponent(phone)}`, { signal: abort.signal });
+        const d = await res.json();
+        const exact = (d.patients || []).filter(p => (p.phone || '').replace(/\D/g, '').endsWith(phone));
+        setPhoneMatches(exact);
+      } catch (e) {
+        if (e.name !== 'AbortError') setPhoneMatches([]);
+      }
+    }, 250);
+    return () => { clearTimeout(timer); abort.abort(); };
+  }, [phone, selectedPatient]);
+
   // Auto-highlight first result
   useEffect(() => {
     setHighlightedIndex(searchState === 'success' && searchResults.length > 0 ? 0 : -1);
@@ -98,9 +120,40 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
   function selectPatient(p) {
     setSelectedPatient(p);
     setName(p.name);
-    setPhone((p.phone || '').replace(/\D/g, '').slice(0, 10));
+    setPhone((p.phone || '').replace(/\D/g, '').slice(-10));
     setSearchResults([]);
+    setPhoneMatches([]);
     setSearchState('idle');
+  }
+
+  async function handleCreateFamilyAndSelect() {
+    if (!name.trim() || phone.length < 10) return;
+    setAddingFamilyMember(true);
+    setError('');
+    try {
+      const res = await fetch('/api/dashboard/families', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone,
+          primaryPatientId: phoneMatches[0]?.id || null,
+          name: name.trim(),
+          relationshipType: 'child',
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.patient) {
+        setSelectedPatient(data.patient);
+        setPhoneMatches([]);
+        showToast?.(`${data.patient.name} linked as family member`, 'success');
+      } else {
+        setError(data.error || 'Failed to add family member');
+      }
+    } catch {
+      setError('Network error');
+    } finally {
+      setAddingFamilyMember(false);
+    }
   }
 
   const outstanding = Math.max(0, total - paid);
@@ -156,19 +209,20 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center animate-backdrop-in">
       <div className="absolute inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-sm cursor-pointer" onClick={onClose} />
-      <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl dark:shadow-gray-900/80 border border-gray-200 dark:border-gray-700 w-full max-w-sm mx-4 max-h-[90vh] flex flex-col overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
-        <div className="px-5 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between shrink-0">
+      <div className="relative bg-white dark:bg-gray-900 rounded-2xl shadow-2xl dark:shadow-gray-900/80 border border-gray-200 dark:border-gray-700 w-full max-w-2xl mx-3 sm:mx-4 max-h-[90dvh] flex flex-col overflow-hidden animate-scale-in" onClick={e => e.stopPropagation()}>
+        <div className="px-5 sm:px-6 py-4 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between shrink-0">
           <div>
-            <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-lg">Quick Walk-In</h3>
+            <h3 className="font-semibold text-gray-900 dark:text-gray-100 text-base sm:text-lg">Quick Walk-In</h3>
             <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Complete a visit in seconds</p>
           </div>
-          <button onClick={onClose} className="p-1 -mr-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 dark:text-gray-500 transition-colors cursor-pointer">
+          <button onClick={onClose} className="p-1.5 -mr-1 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-400 dark:text-gray-500 transition-colors cursor-pointer">
             <X className="w-4 h-4" />
           </button>
         </div>
 
         <div className="overflow-y-auto flex-1 no-scrollbar">
-          <form onSubmit={handleSubmit} className="p-5 space-y-4">
+          <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="relative">
             <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Patient Name *</label>
             <div className="relative">
@@ -252,7 +306,39 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {phoneMatches.length > 0 && !selectedPatient && (
+            <div className="sm:col-span-2 p-3 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-800/50 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">
+                  Existing patients on +91 {phone}:
+                </span>
+                {name.trim().length >= 2 && phone.length === 10 && !phoneMatches.some(p => p.name.toLowerCase() === name.trim().toLowerCase()) && (
+                  <button
+                    type="button"
+                    onClick={handleCreateFamilyAndSelect}
+                    disabled={addingFamilyMember}
+                    className="px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-semibold cursor-pointer"
+                  >
+                    {addingFamilyMember ? 'Linking...' : `+ Add "${name.trim()}" as Family Member`}
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {phoneMatches.map(p => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => selectPatient(p)}
+                    className="px-2.5 py-1 rounded-lg bg-white dark:bg-gray-800 border border-blue-200 dark:border-blue-700 text-xs font-medium text-gray-800 dark:text-gray-200 hover:bg-blue-100 dark:hover:bg-blue-900/40 cursor-pointer"
+                  >
+                    {p.name}{p.age ? ` (${p.age}y)` : ''}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Treat. Fee</label>
               <div className="relative">
@@ -288,8 +374,8 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
               </div>
             </div>
             
-            <div className="col-span-2">
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Amount Paid (Out of ₹{total.toLocaleString()})</label>
+            <div>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Paid (of ₹{total.toLocaleString()})</label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400 dark:text-gray-500 font-medium">₹</span>
                 <input
@@ -301,6 +387,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
                 />
               </div>
             </div>
+          </div>
           </div>
 
           {outstanding > 0 && (
@@ -351,12 +438,12 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
             </div>
           )}
 
-          <div className="flex gap-3 pt-1">
-            <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">Cancel</button>
+          <div className="grid grid-cols-2 gap-3 pt-1">
+            <button type="button" onClick={onClose} className="h-10 px-4 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 text-xs sm:text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-all cursor-pointer">Cancel</button>
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="flex-1 px-4 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.98]"
+              className="h-10 px-4 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs sm:text-sm font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               {saving ? (
                 <><div className="w-4 h-4 border-2 border-white/30 dark:border-gray-900/30 border-t-white dark:border-t-gray-900 rounded-full animate-spin" /> Saving...</>

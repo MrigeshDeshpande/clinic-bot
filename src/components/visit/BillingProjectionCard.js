@@ -163,7 +163,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
                 className={`w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium border transition-all active:scale-[0.98] ${
                   isSelected
                     ? 'bg-emerald-50 dark:bg-emerald-900/25 border-emerald-200 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 ring-1 ring-emerald-200 dark:ring-emerald-700'
-                    : 'bg-white dark:bg-gray-800/50 border-gray-150 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-emerald-200 dark:hover:border-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
+                    : 'bg-white dark:bg-gray-800/50 border-gray-100 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-emerald-200 dark:hover:border-emerald-600 hover:bg-emerald-100 dark:hover:bg-emerald-900/40'
                 }`}>
                 <span className="text-base shrink-0 w-5 text-center">🩺</span>
                 <span className="text-left truncate">{t.name}</span>
@@ -221,7 +221,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
                 type="button"
                 onClick={() => adjustConsultation(-CONSULTATION_STEP)}
                 disabled={consultationFee <= 0}
-                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-750 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
               >
                 −
               </button>
@@ -238,7 +238,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
               <button
                 type="button"
                 onClick={() => adjustConsultation(CONSULTATION_STEP)}
-                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-750 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 shrink-0"
+                className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 shrink-0"
               >
                 +
               </button>
@@ -268,7 +268,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
                         type="button"
                         onClick={() => adjustTreatmentFee(key, -TREATMENT_STEP)}
                         disabled={(item.amount || 0) <= 0}
-                        className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-750 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
+                        className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 disabled:opacity-30 disabled:cursor-not-allowed shrink-0"
                       >
                         −
                       </button>
@@ -285,7 +285,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
                       <button
                         type="button"
                         onClick={() => adjustTreatmentFee(key, TREATMENT_STEP)}
-                        className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-750 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 shrink-0"
+                        className="w-7 h-7 rounded-lg bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200 transition-all flex items-center justify-center text-sm font-bold active:scale-90 shrink-0"
                       >
                         +
                       </button>
@@ -315,7 +315,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
           </div>
 
           {/* Total */}
-          <div className="flex items-center justify-between pt-3 border-t-2 border-gray-205 dark:border-gray-700">
+          <div className="flex items-center justify-between pt-3 border-t-2 border-gray-200 dark:border-gray-700">
             <span className="text-base font-extrabold text-gray-900 dark:text-gray-100">Total</span>
             <span className="text-xl font-extrabold text-emerald-600 dark:text-emerald-400">₹{totalFees.toLocaleString('en-IN')}</span>
           </div>
@@ -338,7 +338,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
                 className={`py-2 px-1 rounded-xl text-xs font-bold border transition-all active:scale-[0.98] ${
                   paymentStatus === 'paid'
                     ? 'bg-emerald-50 dark:bg-emerald-900/30 border-emerald-300 dark:border-emerald-600 text-emerald-700 dark:text-emerald-300 shadow-sm shadow-emerald-50 dark:shadow-none'
-                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-emerald-250'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-emerald-200'
                 }`}
               >
                 <span>✓ Paid</span>
@@ -360,7 +360,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
                 className={`py-2 px-1 rounded-xl text-xs font-bold border transition-all active:scale-[0.98] ${
                   paymentStatus === 'pending'
                     ? 'bg-amber-50 dark:bg-amber-900/30 border-amber-300 dark:border-amber-600 text-amber-700 dark:text-amber-300 shadow-sm shadow-amber-50 dark:shadow-none'
-                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-amber-250'
+                    : 'bg-white dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-500 dark:text-gray-400 hover:border-amber-200'
                 }`}
               >
                 <span>⏳ Pending</span>
@@ -371,7 +371,7 @@ export default function BillingProjectionCard({ billingProjectionProps }) {
               <div className="space-y-3">
                 <div className="flex items-center gap-2">
                   <div className="flex-1">
-                    <label className="block text-[10px] font-bold text-gray-450 dark:text-gray-500 uppercase tracking-wider mb-1">Amount Paid</label>
+                    <label className="block text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider mb-1">Amount Paid</label>
                     <input
                       type="number"
                       value={paidAmount}

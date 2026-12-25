@@ -17,21 +17,50 @@ export async function createPatient({ name, age, sex, phone, waId, location }) {
   if (!sql) return null;
   const cleanPhone = normalizePhone(phone);
   try {
+    if (cleanPhone) {
+      const existing = await sql`
+        SELECT * FROM patients WHERE phone = ${cleanPhone} ORDER BY created_at ASC LIMIT 1
+      `;
+      if (existing.length > 0) {
+        const updated = await sql`
+          UPDATE patients
+          SET name = COALESCE(NULLIF(${name || null}, ''), name),
+              age = COALESCE(${age || null}, age),
+              sex = COALESCE(NULLIF(${sex || null}, ''), sex),
+              location = COALESCE(NULLIF(${location || null}, ''), location),
+              wa_id = COALESCE(${waId || null}, wa_id),
+              updated_at = NOW()
+          WHERE id = ${existing[0].id}
+          RETURNING *
+        `;
+        return updated[0] || null;
+      }
+    }
     const rows = await sql`
       INSERT INTO patients (name, age, sex, phone, wa_id, location)
       VALUES (${name}, ${age || null}, ${sex || null}, ${cleanPhone}, ${waId || null}, ${location || null})
-      ON CONFLICT (phone) DO UPDATE
-        SET name = COALESCE(NULLIF(EXCLUDED.name, ''), patients.name),
-            age = COALESCE(EXCLUDED.age, patients.age),
-            sex = COALESCE(NULLIF(EXCLUDED.sex, ''), patients.sex),
-            location = COALESCE(NULLIF(EXCLUDED.location, ''), patients.location),
-            wa_id = COALESCE(EXCLUDED.wa_id, patients.wa_id),
-            updated_at = NOW()
       RETURNING *
     `;
     return rows[0] || null;
   } catch (error) {
     logger.error('PATIENT_CREATE_ERROR', { name, phone: cleanPhone, error: error.message });
+    return null;
+  }
+}
+
+export async function createFamilyMember({ name, age, sex, phone, waId, location }) {
+  const sql = getSql();
+  if (!sql) return null;
+  const cleanPhone = normalizePhone(phone);
+  try {
+    const rows = await sql`
+      INSERT INTO patients (name, age, sex, phone, wa_id, location)
+      VALUES (${name}, ${age || null}, ${sex || null}, ${cleanPhone}, ${waId || (cleanPhone ? `91${cleanPhone}` : null)}, ${location || null})
+      RETURNING *
+    `;
+    return rows[0] || null;
+  } catch (error) {
+    logger.error('PATIENT_FAMILY_CREATE_ERROR', { name, phone: cleanPhone, error: error.message });
     return null;
   }
 }
@@ -56,19 +85,24 @@ export async function searchPatients(query) {
   try {
     const start = performance.now();
     const term = `%${query}%`;
+    const prefix = `${query}%`;
     const cleanedPhone = normalizePhone(query);
     let rows;
     if (cleanedPhone) {
       const phoneTerm = `%${cleanedPhone}%`;
       rows = await sql`
-        SELECT * FROM patients
+        SELECT id, name, phone, age, sex, location, occupation, address, blood_group, created_at
+        FROM patients
         WHERE name ILIKE ${term} OR phone ILIKE ${phoneTerm}
+        ORDER BY (name ILIKE ${prefix}) DESC, updated_at DESC NULLS LAST
         LIMIT 10
       `;
     } else {
       rows = await sql`
-        SELECT * FROM patients
+        SELECT id, name, phone, age, sex, location, occupation, address, blood_group, created_at
+        FROM patients
         WHERE name ILIKE ${term}
+        ORDER BY (name ILIKE ${prefix}) DESC, updated_at DESC NULLS LAST
         LIMIT 10
       `;
     }
