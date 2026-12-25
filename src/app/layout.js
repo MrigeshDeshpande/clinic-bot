@@ -30,14 +30,17 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: "Shri Balaji Dental Clinic",
+  title: "Shri Balaji Advanced Dental Care & Implant Center",
   description: "Dental clinic management & patient records",
   manifest: "/manifest.json",
   icons: {
     icon: [
+      { url: "/logo1.png", type: "image/png" },
       { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
+    shortcut: "/logo1.png",
+    apple: "/logo1.png",
   },
   other: {
     "theme-color": "#111827",
