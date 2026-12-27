@@ -166,7 +166,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
 
   async function handleSubmit(e) {
     e.preventDefault();
-    if (!name.trim()) { setError('Patient name is required'); return; }
+    const resolvedName = name.trim() || 'Walk-in Patient';
     if (paid > 0 && !method) { setError('Select a payment method'); return; }
     setSaving(true);
     setError('');
@@ -174,7 +174,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
       const payload = {
         mode: VISIT_MODES.CREATE_WALK_IN,
         patient_id: selectedPatient?.id || undefined,
-        patient_name: name.trim(),
+        patient_name: resolvedName,
         patient_phone: phone ? `+91${phone}` : undefined,
         treatmentCharges: treatmentFee,
         medicineCharges: medicineFee,
@@ -224,7 +224,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
           <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="relative">
-            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Patient Name <span className="text-red-500">*</span></label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Patient Name <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
               <input

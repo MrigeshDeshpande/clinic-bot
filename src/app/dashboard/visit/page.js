@@ -1498,22 +1498,8 @@ function VisitPageInner() {
   }
 
   function validate() {
-    const e = {};
-    if (!form.patientName.trim()) e.patientName = 'Patient Name is required';
-    if (selectedTreatments.length === 0 && visitMode !== VISIT_MODES.CREATE_WALK_IN) {
-      e.treatment = 'Treatment (select at least one)';
-    }
-    setErrors(e);
-    const valid = Object.keys(e).length === 0;
-    if (!valid) {
-      const missingFields = [
-        e.patientName && 'Patient Name',
-        e.treatment && 'Treatment',
-      ].filter(Boolean);
-      showToast(`Missing required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}`, 'error');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-    return valid;
+    setErrors({});
+    return true;
   }
 
   async function handleSubmit(e) {
@@ -1558,7 +1544,7 @@ function VisitPageInner() {
         : {
             mode: VISIT_MODES.CREATE_WALK_IN,
             patient_id: patientProfile?.id || undefined,
-            patient_name: form.patientName.trim(),
+            patient_name: form.patientName.trim() || patientProfile?.name || 'Walk-in Patient',
             patient_phone: form.patientPhone ? `+91${form.patientPhone}` : undefined,
             patient_age: walkInAge,
             patient_sex: form.patientSex || undefined,

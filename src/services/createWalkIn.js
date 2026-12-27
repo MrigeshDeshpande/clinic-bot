@@ -22,9 +22,7 @@ export async function createWalkIn(sql, body) {
     procedureCodeId, toothNumber,
   } = body;
 
-  if (!patient_name) {
-    throw Object.assign(new Error('patient_name required'), { status: 400 });
-  }
+  const safePatientName = (patient_name || '').trim() || 'Walk-in Patient';
 
   const today = new Date().toISOString().slice(0, 10);
   const consFee = Number(consultationFee) || 0;
@@ -65,7 +63,7 @@ export async function createWalkIn(sql, body) {
     } else {
       const created = await createPatient({
         clinicId,
-        name: patient_name,
+        name: safePatientName,
         age: patient_age,
         sex: normalizedSex,
         phone: normalizedPhone,
@@ -99,7 +97,7 @@ export async function createWalkIn(sql, body) {
         payment_status, payment_method, paid_at, paid_amount,
         chief_complaint, general_examination, extra_oral_examination
       ) VALUES (
-        ${clinicId}, gen_random_uuid(), 1, ${resolvedPhone || `w-${Date.now()}`}, ${patient_name}, ${resolvedPhone}, ${patientId},
+        ${clinicId}, gen_random_uuid(), 1, ${resolvedPhone || `w-${Date.now()}`}, ${safePatientName}, ${resolvedPhone}, ${patientId},
         ${date || today}, ${time || null}, ${treatment || 'Walk-in'}, ${treatments || []}, 'completed',
         ${consFee}, ${treatFee}, ${medFee},
         ${treatmentFees || {}},
@@ -171,10 +169,10 @@ export async function createWalkIn(sql, body) {
 
   notifyActivity({
     type: 'walkin_created',
-    title: `Walk-in logged · ${patient_name || 'Patient'}`,
+    title: `Walk-in logged · ${safePatientName}`,
     detail: treatment || 'Walk-in',
     patientId: appointment.patient_id,
   });
 
-  return { appointment, patient_name, treatment: treatment || 'Walk-in', fees: consFee + treatFee + medFee };
+  return { appointment, patient_name: safePatientName, treatment: treatment || 'Walk-in', fees: consFee + treatFee + medFee };
 }
