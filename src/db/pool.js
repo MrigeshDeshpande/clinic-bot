@@ -3,12 +3,11 @@ import { logger } from '@/lib/logger';
 
 const DATABASE_URL = process.env.DATABASE_URL;
 
-let rawSql;
-let sql;
-let migrationsPromise;
-
-let connectionAttempts = 0;
-const MAX_CONNECTION_ATTEMPTS = 3;
+const g = globalThis;
+if (!g.__clinicBotDb) {
+  g.__clinicBotDb = { rawSql: null, sql: null, migrationsPromise: null, keepaliveTimer: null };
+}
+const dbState = g.__clinicBotDb;
 
 function getClient() {
   if (!DATABASE_URL) return null;
@@ -18,6 +17,7 @@ function getClient() {
       idle_timeout: 30,
       connect_timeout: 30,
       max_lifetime: 300,
+      prepare: false,
     });
   } catch (e) {
     logger.error('DB_CLIENT_INIT_FAILED', { error: e.message });
@@ -26,23 +26,23 @@ function getClient() {
 }
 
 export function getSql() {
-  if (sql) return sql;
+  if (dbState.sql) return dbState.sql;
 
   if (!DATABASE_URL) {
     logger.warn('DATABASE_URL not set — running without persistence');
-    sql = null;
-    return sql;
+    dbState.sql = null;
+    return dbState.sql;
   }
 
-  rawSql = getClient();
-  if (!rawSql) {
-    sql = null;
-    return sql;
+  dbState.rawSql = getClient();
+  if (!dbState.rawSql) {
+    dbState.sql = null;
+    return dbState.sql;
   }
 
-  sql = rawSql;
+  dbState.sql = dbState.rawSql;
   startKeepalive();
-  return sql;
+  return dbState.sql;
 }
 
 export async function ensureConnection() {
@@ -57,10 +57,9 @@ export async function ensureConnection() {
 }
 
 // Keepalive ping every 30s to prevent Neon free-tier cold starts
-let keepaliveTimer;
 export function startKeepalive() {
-  if (keepaliveTimer) return;
-  keepaliveTimer = setInterval(() => {
+  if (dbState.keepaliveTimer) return;
+  dbState.keepaliveTimer = setInterval(() => {
     const db = getSql();
     if (db) db`SELECT 1`.catch(() => {});
   }, 30000);
@@ -70,10 +69,11 @@ async function sleep(ms) {
   return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-export async function runMigrations() {
-  if (migrationsPromise) return migrationsPromise;
+export async function runMigrations({ force = false } = {}) {
+  if (force) dbState.migrationsPromise = null;
+  if (dbState.migrationsPromise) return dbState.migrationsPromise;
 
-  migrationsPromise = (async () => {
+  dbState.migrationsPromise = (async () => {
   const MAX_RETRIES = 3;
   const BASE_DELAY_MS = 2000;
 
@@ -623,7 +623,7 @@ export async function runMigrations() {
         ('checklists', '{"diagnosis":["Gingivitis","Halitosis","Caries","Deep caries","Periapical Abscess","Grossly Decayed","Missing","Pocket","Periodontitis","Mobility","Lesion","Pericoronitis","Impacted","Fractured Tooth / Cusp","Abrasion / Attrition / Erosion","Irregular Teeth","Calculus","Stains"],"advice":["Avoid hot/cold foods for 24 hours","Take prescribed medicines on time","Maintain oral hygiene","Use soft-bristled toothbrush","Rinse with warm salt water","Avoid hard/sticky foods"]}'),
         ('google_maps', '{"review_url":""}'),
         ('medicines', '{"salts":{"Amoxicillin":{"category":"antibiotics","enabled":true},"Amoxicillin + Clavulanic Acid":{"category":"antibiotics","enabled":true},"Azithromycin":{"category":"antibiotics","enabled":true},"Cefixime":{"category":"antibiotics","enabled":true},"Ceftriaxone Injection":{"category":"antibiotics","enabled":true},"Cefuroxime":{"category":"antibiotics","enabled":true},"Cephalexin":{"category":"antibiotics","enabled":true},"Ciprofloxacin":{"category":"antibiotics","enabled":true},"Clindamycin":{"category":"antibiotics","enabled":true},"Doxycycline":{"category":"antibiotics","enabled":true},"Erythromycin":{"category":"antibiotics","enabled":true},"Metronidazole":{"category":"antibiotics","enabled":true},"Penicillin V":{"category":"antibiotics","enabled":true},"Tetracycline":{"category":"antibiotics","enabled":true},"Mouthwash - Chlorhexidine":{"category":"antibiotics","enabled":true},"Mouthwash - Povidone Iodine":{"category":"antibiotics","enabled":true},"Aceclofenac":{"category":"painkillers","enabled":true},"Combiflam (Ibuprofen + Paracetamol)":{"category":"painkillers","enabled":true},"Diclofenac":{"category":"painkillers","enabled":true},"Gabapentin":{"category":"painkillers","enabled":true},"Ibuprofen":{"category":"painkillers","enabled":true},"Ketorolac":{"category":"painkillers","enabled":true},"Ketorolac Injection":{"category":"painkillers","enabled":true},"Lornoxicam":{"category":"painkillers","enabled":true},"Mefenamic Acid":{"category":"painkillers","enabled":true},"Naproxen":{"category":"painkillers","enabled":true},"Paracetamol":{"category":"painkillers","enabled":true},"Paracetamol + Diclofenac Combination":{"category":"painkillers","enabled":true},"Pregabalin":{"category":"painkillers","enabled":true},"Betamethasone":{"category":"corticosteroids","enabled":true},"Dexamethasone":{"category":"corticosteroids","enabled":true},"Prednisolone":{"category":"corticosteroids","enabled":true},"Triamcinolone Acetonide":{"category":"corticosteroids","enabled":true},"Triamcinolone Ointment":{"category":"corticosteroids","enabled":true},"Articaine":{"category":"anaesthetics","enabled":true},"Bupivacaine":{"category":"anaesthetics","enabled":true},"Lignocaine":{"category":"anaesthetics","enabled":true},"Lignocaine Gel":{"category":"anaesthetics","enabled":true},"Lignocaine Spray":{"category":"anaesthetics","enabled":true},"Lignocaine with Adrenaline":{"category":"anaesthetics","enabled":true},"Mepivacaine":{"category":"anaesthetics","enabled":true},"Amphotericin B Oral Suspension":{"category":"antifungals","enabled":true},"Clotrimazole Gel":{"category":"antifungals","enabled":true},"Clotrimazole Mouth Paint":{"category":"antifungals","enabled":true},"Fluconazole":{"category":"antifungals","enabled":true},"Itraconazole":{"category":"antifungals","enabled":true},"Miconazole Gel":{"category":"antifungals","enabled":true},"Nystatin Oral Suspension":{"category":"antifungals","enabled":true},"Acyclovir":{"category":"antivirals","enabled":true},"Acyclovir Cream":{"category":"antivirals","enabled":true},"Valacyclovir":{"category":"antivirals","enabled":true},"Codeine Phosphate":{"category":"analgesics","enabled":true},"Tramadol":{"category":"analgesics","enabled":true},"Domperidone":{"category":"gi","enabled":true},"Metoclopramide":{"category":"gi","enabled":true},"Omeprazole":{"category":"gi","enabled":true},"Ondansetron":{"category":"gi","enabled":true},"Pantoprazole":{"category":"gi","enabled":true},"Ranitidine":{"category":"gi","enabled":true},"Calcium + Vitamin D3":{"category":"vitamins","enabled":true},"Iron + Folic Acid":{"category":"vitamins","enabled":true},"Multivitamin Tablet":{"category":"vitamins","enabled":true},"Vitamin B Complex":{"category":"vitamins","enabled":true},"Vitamin C":{"category":"vitamins","enabled":true},"Vitamin D3":{"category":"vitamins","enabled":true},"Zinc":{"category":"vitamins","enabled":true},"Alprazolam":{"category":"sedatives","enabled":true},"Diazepam":{"category":"sedatives","enabled":true},"Ketamine":{"category":"sedatives","enabled":true},"Lorazepam":{"category":"sedatives","enabled":true},"Midazolam":{"category":"sedatives","enabled":true},"Nitrous Oxide":{"category":"sedatives","enabled":true},"Tranexamic Acid":{"category":"hemostatics","enabled":true},"Tranexamic Acid Injection":{"category":"hemostatics","enabled":true},"Benzocaine Gel":{"category":"mouthwashes_topical","enabled":true},"Chlorhexidine Mouthwash":{"category":"mouthwashes_topical","enabled":true},"Choline Salicylate Gel (Bonjela)":{"category":"mouthwashes_topical","enabled":true},"Hydrogen Peroxide Mouthwash":{"category":"mouthwashes_topical","enabled":true},"Metronidazole Gel":{"category":"mouthwashes_topical","enabled":true},"Saline Mouthwash":{"category":"mouthwashes_topical","enabled":true},"Triamcinolone Oral Paste":{"category":"mouthwashes_topical","enabled":true},"Calcium Hydroxide Paste":{"category":"other_dental","enabled":true},"Desensitizing Paste":{"category":"other_dental","enabled":true},"Fluoride Varnish":{"category":"other_dental","enabled":true},"Formocresol":{"category":"other_dental","enabled":true},"MTA (Mineral Trioxide Aggregate)":{"category":"other_dental","enabled":true},"Potassium Nitrate Gel":{"category":"other_dental","enabled":true},"Sensodyne Toothpaste":{"category":"other_dental","enabled":true},"Sodium Fluoride Gel":{"category":"other_dental","enabled":true},"Tetracycline Ointment":{"category":"other_dental","enabled":true},"Zinc Oxide Eugenol Paste":{"category":"other_dental","enabled":true}},"custom":[],"usage":{},"templates":[]}')
-      ON CONFLICT (key) DO NOTHING;
+      ON CONFLICT DO NOTHING;
     `;
 
     // Clean corrupted patient_reviews ratings — only keep known category keys with valid numeric values
@@ -1138,6 +1138,141 @@ export async function runMigrations() {
         ON clinic_inventory(category, name);
     `;
 
+    // ── Multi-Tenancy: Clinics & Clinic Users ──────────────────────
+    const DEFAULT_CLINIC_ID = '00000000-0000-4000-8000-000000000001';
+    await db`
+      CREATE TABLE IF NOT EXISTS clinics (
+        id                        UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        slug                      VARCHAR(80) NOT NULL UNIQUE,
+        name                      VARCHAR(160) NOT NULL,
+        subtitle                  VARCHAR(200) DEFAULT '',
+        phone                     VARCHAR(30),
+        email                     VARCHAR(120),
+        address                   TEXT,
+        upi_id                    VARCHAR(120),
+        whatsapp_phone_number_id  VARCHAR(80) UNIQUE,
+        whatsapp_access_token     TEXT,
+        logo_url                  TEXT DEFAULT '/logo1.png',
+        is_active                 BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+
+    await db`
+      CREATE TABLE IF NOT EXISTS clinic_users (
+        id            UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        clinic_id     UUID NOT NULL REFERENCES clinics(id) ON DELETE CASCADE,
+        email         VARCHAR(160) NOT NULL UNIQUE,
+        name          VARCHAR(120) NOT NULL,
+        role          VARCHAR(30) NOT NULL DEFAULT 'admin',
+        roles         TEXT[] NOT NULL DEFAULT ARRAY['admin']::TEXT[],
+        password_hash TEXT NOT NULL,
+        is_active     BOOLEAN NOT NULL DEFAULT TRUE,
+        created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await db`ALTER TABLE clinic_users ADD COLUMN IF NOT EXISTS roles TEXT[] NOT NULL DEFAULT ARRAY['admin']::TEXT[];`;
+    await db`UPDATE clinic_users SET roles = ARRAY[role] WHERE roles IS NULL OR array_length(roles, 1) IS NULL OR (array_length(roles, 1) = 1 AND roles[1] <> role AND role <> 'admin');`;
+    await db`CREATE INDEX IF NOT EXISTS idx_clinic_users_clinic ON clinic_users(clinic_id);`;
+
+    // Seed default Shri Balaji clinic only on an empty clinics table
+    await db`
+      INSERT INTO clinics (id, slug, name, subtitle, email, upi_id, whatsapp_phone_number_id, logo_url)
+      SELECT
+        ${DEFAULT_CLINIC_ID},
+        'shri-balaji',
+        'Shri Balaji',
+        'Advanced Dental Care & Implant Center',
+        'shribalajiadc@gmail.com',
+        ${process.env.UPI_ID || process.env.NEXT_PUBLIC_UPI_ID || 'clinic@upi'},
+        ${process.env.WHATSAPP_PHONE_NUMBER_ID || null},
+        '/logo1.png'
+      WHERE NOT EXISTS (SELECT 1 FROM clinics);
+    `;
+
+    // Add clinic_id column + index to all tenant-scoped tables
+    const TENANT_TABLES = [
+      'patients',
+      'appointments',
+      'lab_cases',
+      'media_assets',
+      'treatment_plans',
+      'clinic_expenses',
+      'clinic_inventory',
+      'sessions',
+      'messages',
+      'patient_timeline_events',
+      'blocked_dates',
+    ];
+    const tenantDdl = TENANT_TABLES.map(tbl => `
+      ALTER TABLE ${tbl}
+        ADD COLUMN IF NOT EXISTS clinic_id UUID REFERENCES clinics(id) DEFAULT '${DEFAULT_CLINIC_ID}';
+      CREATE INDEX IF NOT EXISTS idx_${tbl}_clinic ON ${tbl}(clinic_id);
+    `).join('\n');
+    await db.unsafe(tenantDdl);
+
+    // Per-clinic settings composite key (clinic_id, key) & multi-tenant unique indexes
+    await db.unsafe(`
+      ALTER TABLE settings
+        ADD COLUMN IF NOT EXISTS clinic_id UUID REFERENCES clinics(id) DEFAULT '${DEFAULT_CLINIC_ID}';
+      UPDATE settings SET clinic_id = '${DEFAULT_CLINIC_ID}' WHERE clinic_id IS NULL;
+      DO $$
+      BEGIN
+        IF EXISTS (
+          SELECT 1 FROM pg_constraint
+          WHERE conrelid = 'settings'::regclass AND conname = 'settings_pkey'
+            AND array_length(conkey, 1) = 1
+        ) THEN
+          ALTER TABLE settings DROP CONSTRAINT settings_pkey;
+          ALTER TABLE settings ADD PRIMARY KEY (clinic_id, key);
+        END IF;
+      END $$;
+      CREATE INDEX IF NOT EXISTS idx_settings_clinic ON settings(clinic_id);
+
+      -- Scope appointment slot uniqueness per clinic
+      DROP INDEX IF EXISTS idx_appointments_unique_slot;
+      CREATE UNIQUE INDEX IF NOT EXISTS idx_appointments_unique_slot
+        ON appointments(clinic_id, date, time)
+        WHERE status = 'confirmed';
+
+      -- Scope blocked_dates uniqueness per clinic
+      ALTER TABLE blocked_dates DROP CONSTRAINT IF EXISTS blocked_dates_date_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_blocked_dates_clinic_date
+        ON blocked_dates(clinic_id, date);
+
+      -- Scope WhatsApp session uniqueness per clinic
+      ALTER TABLE sessions DROP CONSTRAINT IF EXISTS sessions_wa_id_key;
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_sessions_clinic_wa
+        ON sessions(clinic_id, wa_id);
+    `);
+
+    await db`
+      ALTER TABLE clinics
+      ADD COLUMN IF NOT EXISTS plan VARCHAR(40) NOT NULL DEFAULT 'starter',
+      ADD COLUMN IF NOT EXISTS subscription_status VARCHAR(30) NOT NULL DEFAULT 'active',
+      ADD COLUMN IF NOT EXISTS monthly_price INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS trial_ends_at DATE,
+      ADD COLUMN IF NOT EXISTS max_users INTEGER NOT NULL DEFAULT 5,
+      ADD COLUMN IF NOT EXISTS features JSONB NOT NULL DEFAULT '{"whatsapp_bot":true,"ai_tools":true,"custom_branding":true}',
+      ADD COLUMN IF NOT EXISTS billing_locked BOOLEAN NOT NULL DEFAULT FALSE,
+      ADD COLUMN IF NOT EXISTS amount_due INTEGER NOT NULL DEFAULT 0,
+      ADD COLUMN IF NOT EXISTS payment_notice TEXT;
+    `;
+
+    await db`
+      CREATE TABLE IF NOT EXISTS platform_audit_logs (
+        id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        action      VARCHAR(60) NOT NULL,
+        clinic_id   UUID REFERENCES clinics(id) ON DELETE SET NULL,
+        clinic_name VARCHAR(160),
+        actor       VARCHAR(160) DEFAULT 'super_admin',
+        details     JSONB NOT NULL DEFAULT '{}',
+        created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await db`CREATE INDEX IF NOT EXISTS idx_platform_audit_created ON platform_audit_logs(created_at DESC);`;
+
       logger.info('DB_MIGRATIONS_COMPLETE');
       return;
     } catch (error) {
@@ -1147,12 +1282,12 @@ export async function runMigrations() {
         logger.info('DB_MIGRATIONS_RETRY', { attempt, nextAttempt: attempt + 1, delayMs: delay });
         await sleep(delay);
       } else {
-        migrationsPromise = null;
+        dbState.migrationsPromise = null;
         throw error;
       }
     }
   }
   })();
 
-  return migrationsPromise;
+  return dbState.migrationsPromise;
 }

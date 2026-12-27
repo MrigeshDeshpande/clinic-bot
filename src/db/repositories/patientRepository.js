@@ -1,5 +1,6 @@
 import { getSql } from '@/db/pool';
 import { logger } from '@/lib/logger';
+import { DEFAULT_CLINIC_ID } from '@/lib/tenant';
 
 export function normalizePhone(phone) {
   if (!phone) return null;
@@ -12,14 +13,14 @@ export function normalizePhone(phone) {
   return cleaned;
 }
 
-export async function createPatient({ name, age, sex, phone, waId, location }) {
+export async function createPatient({ clinicId = DEFAULT_CLINIC_ID, name, age, sex, phone, waId, location }) {
   const sql = getSql();
   if (!sql) return null;
   const cleanPhone = normalizePhone(phone);
   try {
     if (cleanPhone) {
       const existing = await sql`
-        SELECT * FROM patients WHERE phone = ${cleanPhone} ORDER BY created_at ASC LIMIT 1
+        SELECT * FROM patients WHERE phone = ${cleanPhone} AND clinic_id = ${clinicId} ORDER BY created_at ASC LIMIT 1
       `;
       if (existing.length > 0) {
         const updated = await sql`
@@ -37,8 +38,8 @@ export async function createPatient({ name, age, sex, phone, waId, location }) {
       }
     }
     const rows = await sql`
-      INSERT INTO patients (name, age, sex, phone, wa_id, location)
-      VALUES (${name}, ${age || null}, ${sex || null}, ${cleanPhone}, ${waId || null}, ${location || null})
+      INSERT INTO patients (clinic_id, name, age, sex, phone, wa_id, location)
+      VALUES (${clinicId}, ${name}, ${age || null}, ${sex || null}, ${cleanPhone}, ${waId || null}, ${location || null})
       RETURNING *
     `;
     return rows[0] || null;
@@ -48,14 +49,14 @@ export async function createPatient({ name, age, sex, phone, waId, location }) {
   }
 }
 
-export async function createFamilyMember({ name, age, sex, phone, waId, location }) {
+export async function createFamilyMember({ clinicId = DEFAULT_CLINIC_ID, name, age, sex, phone, waId, location }) {
   const sql = getSql();
   if (!sql) return null;
   const cleanPhone = normalizePhone(phone);
   try {
     const rows = await sql`
-      INSERT INTO patients (name, age, sex, phone, wa_id, location)
-      VALUES (${name}, ${age || null}, ${sex || null}, ${cleanPhone}, ${waId || (cleanPhone ? `91${cleanPhone}` : null)}, ${location || null})
+      INSERT INTO patients (clinic_id, name, age, sex, phone, wa_id, location)
+      VALUES (${clinicId}, ${name}, ${age || null}, ${sex || null}, ${cleanPhone}, ${waId || (cleanPhone ? `91${cleanPhone}` : null)}, ${location || null})
       RETURNING *
     `;
     return rows[0] || null;
@@ -65,12 +66,14 @@ export async function createFamilyMember({ name, age, sex, phone, waId, location
   }
 }
 
-export async function findPatientByPhone(phone) {
+export async function findPatientByPhone(phone, clinicId = null) {
   const sql = getSql();
   if (!sql) return null;
   try {
     const rows = await sql`
-      SELECT * FROM patients WHERE phone = ${normalizePhone(phone)}
+      SELECT * FROM patients
+      WHERE phone = ${normalizePhone(phone)}
+        AND (${clinicId}::uuid IS NULL OR clinic_id = ${clinicId})
     `;
     return rows[0] || null;
   } catch (error) {
@@ -79,7 +82,7 @@ export async function findPatientByPhone(phone) {
   }
 }
 
-export async function searchPatients(query) {
+export async function searchPatients(query, clinicId = null) {
   const sql = getSql();
   if (!sql) return [];
   try {
@@ -93,7 +96,8 @@ export async function searchPatients(query) {
       rows = await sql`
         SELECT id, name, phone, age, sex, location, occupation, address, blood_group, created_at
         FROM patients
-        WHERE name ILIKE ${term} OR phone ILIKE ${phoneTerm}
+        WHERE (name ILIKE ${term} OR phone ILIKE ${phoneTerm})
+          AND (${clinicId}::uuid IS NULL OR clinic_id = ${clinicId})
         ORDER BY (name ILIKE ${prefix}) DESC, updated_at DESC NULLS LAST
         LIMIT 10
       `;
@@ -102,6 +106,7 @@ export async function searchPatients(query) {
         SELECT id, name, phone, age, sex, location, occupation, address, blood_group, created_at
         FROM patients
         WHERE name ILIKE ${term}
+          AND (${clinicId}::uuid IS NULL OR clinic_id = ${clinicId})
         ORDER BY (name ILIKE ${prefix}) DESC, updated_at DESC NULLS LAST
         LIMIT 10
       `;

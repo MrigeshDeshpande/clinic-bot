@@ -62,6 +62,37 @@ export function checkBodySize(req) {
   return null;
 }
 
+export function requireRole(tenant, allowedRoles) {
+  if (tenant?.isSuperAdmin) return null;
+  const userRoles = Array.isArray(tenant?.roles) && tenant.roles.length > 0
+    ? tenant.roles
+    : (tenant?.role ? [tenant.role] : []);
+  if (!userRoles.some(r => allowedRoles.includes(r))) {
+    return NextResponse.json(
+      { error: `Access denied. Required role: ${allowedRoles.join(' or ')}` },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
+export async function requirePermission(tenant, resourceKey) {
+  const userRoles = Array.isArray(tenant?.roles) && tenant.roles.length > 0
+    ? tenant.roles
+    : (tenant?.role ? [tenant.role] : []);
+  if (tenant?.isSuperAdmin || userRoles.includes('admin')) return null;
+  const { getClinicRbac } = await import('@/app/api/dashboard/clinic/rbac/route');
+  const { hasPermission } = await import('@/lib/rbac');
+  const rbac = await getClinicRbac(tenant.clinicId);
+  if (!hasPermission(rbac, userRoles, resourceKey, tenant?.isSuperAdmin)) {
+    return NextResponse.json(
+      { error: `Access denied. Missing permission: ${resourceKey}` },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
 export function jsonError(error, status = 500) {
   let message;
   if (typeof error === 'string') {

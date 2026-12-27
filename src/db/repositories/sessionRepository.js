@@ -1,18 +1,26 @@
 import { getSql } from '@/db/pool';
+import { getWhatsAppContext } from '@/lib/whatsapp';
+import { DEFAULT_CLINIC_ID } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
+
+function currentClinicId() {
+  return getWhatsAppContext()?.clinicId || DEFAULT_CLINIC_ID;
+}
 
 export async function findSessionByWaId(waId) {
   const sql = getSql();
   if (!sql) return null;
+  const clinicId = currentClinicId();
 
   try {
     const rows = await sql`
-      SELECT * FROM sessions WHERE wa_id = ${waId}
+      SELECT * FROM sessions WHERE clinic_id = ${clinicId} AND wa_id = ${waId}
     `;
     const row = rows[0] || null;
     if (row) {
       logger.info('SESSION_LOADED', {
         waId,
+        clinicId,
         state: row.state,
         expiresAt: row.expires_at,
         now: new Date(),
@@ -28,12 +36,13 @@ export async function findSessionByWaId(waId) {
 export async function upsertSession({ waId, phoneNumberId, profileName }) {
   const sql = getSql();
   if (!sql) return null;
+  const clinicId = currentClinicId();
 
   try {
     const rows = await sql`
-      INSERT INTO sessions (wa_id, phone_number_id, profile_name)
-      VALUES (${waId}, ${phoneNumberId || null}, ${profileName || null})
-      ON CONFLICT (wa_id) DO UPDATE
+      INSERT INTO sessions (clinic_id, wa_id, phone_number_id, profile_name)
+      VALUES (${clinicId}, ${waId}, ${phoneNumberId || null}, ${profileName || null})
+      ON CONFLICT (clinic_id, wa_id) DO UPDATE
         SET phone_number_id = EXCLUDED.phone_number_id,
             profile_name = EXCLUDED.profile_name
       RETURNING *
@@ -48,6 +57,7 @@ export async function upsertSession({ waId, phoneNumberId, profileName }) {
 export async function saveSession(session) {
   const sql = getSql();
   if (!sql) return null;
+  const clinicId = currentClinicId();
 
   try {
     const rows = await sql`
@@ -61,7 +71,8 @@ export async function saveSession(session) {
         last_activity_at = NOW(),
         expires_at = NOW() + INTERVAL '30 minutes',
         version = version + 1
-      WHERE wa_id = ${session.waId}
+      WHERE clinic_id = ${clinicId}
+        AND wa_id = ${session.waId}
         AND version = ${session.version || 0}
       RETURNING *
     `;

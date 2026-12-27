@@ -1,12 +1,19 @@
 import { getSql } from '@/db/pool';
+import { getWhatsAppContext } from '@/lib/whatsapp';
+import { DEFAULT_CLINIC_ID } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
+
+function currentClinicId() {
+  return getWhatsAppContext()?.clinicId || DEFAULT_CLINIC_ID;
+}
 
 // ───────────────────────────────────────────────
 // Create a new appointment (version 1 of a new logical chain)
 // ───────────────────────────────────────────────
-export async function createAppointment({ sessionId, waId, patientName, patientId, patientPhone, date, time, treatment, treatments }) {
+export async function createAppointment({ clinicId, sessionId, waId, patientName, patientId, patientPhone, date, time, treatment, treatments }) {
   const sql = getSql();
   if (!sql) return null;
+  const resolvedClinicId = clinicId || currentClinicId();
 
   // Derive treatments array from single treatment string if not explicitly provided
   const treatmentsArr = treatments && treatments.length > 0
@@ -15,8 +22,8 @@ export async function createAppointment({ sessionId, waId, patientName, patientI
 
   try {
     const rows = await sql`
-      INSERT INTO appointments (logical_id, version, session_id, wa_id, patient_name, patient_id, patient_phone, date, time, treatment, treatments)
-      VALUES (gen_random_uuid(), 1, ${sessionId || null}, ${waId}, ${patientName || null},
+      INSERT INTO appointments (clinic_id, logical_id, version, session_id, wa_id, patient_name, patient_id, patient_phone, date, time, treatment, treatments)
+      VALUES (${resolvedClinicId}, gen_random_uuid(), 1, ${sessionId || null}, ${waId}, ${patientName || null},
               ${patientId || null}, ${patientPhone || null}, ${date}, ${time}, ${treatment || null}, ${JSON.stringify(treatmentsArr)})
       RETURNING *
     `;
@@ -237,9 +244,10 @@ export async function countAppointmentsByDateRange(startDate, endDate, status) {
   }
 }
 
-export async function countAppointmentsBySlot(date, time) {
+export async function countAppointmentsBySlot(date, time, clinicId = null) {
   const sql = getSql();
   if (!sql) return 0;
+  const cid = clinicId || getWhatsAppContext()?.clinicId || null;
 
   try {
     const rows = await sql`
@@ -248,6 +256,7 @@ export async function countAppointmentsBySlot(date, time) {
       WHERE date = ${date}
         AND time = ${time}
         AND status = 'confirmed'
+        AND (${cid}::uuid IS NULL OR clinic_id = ${cid})
     `;
     return parseInt(rows[0]?.count || '0', 10);
   } catch (error) {
@@ -256,9 +265,10 @@ export async function countAppointmentsBySlot(date, time) {
   }
 }
 
-export async function findBookedTimesForDate(date) {
+export async function findBookedTimesForDate(date, clinicId = null) {
   const sql = getSql();
   if (!sql) return [];
+  const cid = clinicId || getWhatsAppContext()?.clinicId || null;
 
   try {
     const rows = await sql`
@@ -266,6 +276,7 @@ export async function findBookedTimesForDate(date) {
       FROM appointments
       WHERE date = ${date}
         AND status = 'confirmed'
+        AND (${cid}::uuid IS NULL OR clinic_id = ${cid})
     `;
     return rows.map(r => r.time);
   } catch (error) {
@@ -274,9 +285,10 @@ export async function findBookedTimesForDate(date) {
   }
 }
 
-export async function findNextAvailableSlots(date, afterTime, allSlots, count = 3) {
+export async function findNextAvailableSlots(date, afterTime, allSlots, count = 3, clinicId = null) {
   const sql = getSql();
   if (!sql) return [];
+  const cid = clinicId || getWhatsAppContext()?.clinicId || null;
 
   try {
     const rows = await sql`
@@ -284,6 +296,7 @@ export async function findNextAvailableSlots(date, afterTime, allSlots, count = 
       FROM appointments
       WHERE date = ${date}
         AND status = 'confirmed'
+        AND (${cid}::uuid IS NULL OR clinic_id = ${cid})
     `;
     const bookedSet = new Set(rows.map(r => r.time));
     return allSlots
@@ -307,7 +320,7 @@ export async function supersedeAppointment(logicalId, { date, time, treatment },
       // The UNIQUE (logical_id, version) constraint + retry loop
       // handle concurrent access correctly.
       const current = await sql`
-        SELECT version, status, wa_id, patient_name, patient_phone, patient_id,
+        SELECT clinic_id, version, status, wa_id, patient_name, patient_phone, patient_id,
                session_id, treatment, treatments, diagnosis, medicines,
                consultation_fee, treatment_charges, medicine_charges,
                notes, follow_up_date, follow_up_instructions, follow_up_status, follow_up_reason, follow_up_created_by,
@@ -326,7 +339,7 @@ export async function supersedeAppointment(logicalId, { date, time, treatment },
       }
 
       const {
-        version: currentVersion, status: currentStatus, wa_id, patient_name, patient_phone, patient_id,
+        clinic_id, version: currentVersion, status: currentStatus, wa_id, patient_name, patient_phone, patient_id,
         session_id, treatment: oldTreatment, treatments, diagnosis, medicines,
         consultation_fee, treatment_charges, medicine_charges,
         notes, follow_up_date, follow_up_instructions, follow_up_status, follow_up_reason, follow_up_created_by,
@@ -354,7 +367,7 @@ export async function supersedeAppointment(logicalId, { date, time, treatment },
         ),
         inserted AS (
           INSERT INTO appointments (
-            logical_id, version, replaces_version, wa_id, patient_name, patient_phone, patient_id,
+            clinic_id, logical_id, version, replaces_version, wa_id, patient_name, patient_phone, patient_id,
             session_id, date, time, treatment, treatments, diagnosis, medicines,
             consultation_fee, treatment_charges, medicine_charges,
             notes, follow_up_date, follow_up_instructions, follow_up_status, follow_up_reason, follow_up_created_by,
@@ -362,7 +375,7 @@ export async function supersedeAppointment(logicalId, { date, time, treatment },
             location, payment_status, payment_method, transaction_id,
             paid_amount, paid_at, arrival_status, chit_media, status
           ) SELECT
-            ${logicalId}, ${newVersion}, ${currentVersion}, ${wa_id}, ${patient_name}, ${patient_phone}, ${patient_id},
+            ${clinic_id || DEFAULT_CLINIC_ID}, ${logicalId}, ${newVersion}, ${currentVersion}, ${wa_id}, ${patient_name}, ${patient_phone}, ${patient_id},
             ${session_id}, ${date}, ${time}, ${treatment || oldTreatment}, ${JSON.stringify(treatments || [])},
             ${diagnosis}, ${JSON.stringify(medicines || [])},
             ${consultation_fee}, ${treatment_charges}, ${medicine_charges},

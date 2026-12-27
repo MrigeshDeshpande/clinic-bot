@@ -1,4 +1,8 @@
-const cache = new Map();
+const g = globalThis;
+if (!g.__clinicBotCache) {
+  g.__clinicBotCache = new Map();
+}
+const cache = g.__clinicBotCache;
 
 const DEFAULT_TTL = 30_000;
 
