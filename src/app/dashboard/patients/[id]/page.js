@@ -6,7 +6,7 @@ import {
   ArrowLeft, Calendar, Phone,
   Pill, Printer, Download,
   Users, AlertCircle, Star,
-  ClipboardList, Edit3, Save, X, MessageSquare, Plus, Send
+  ClipboardList, Edit3, Save, X, MessageSquare, Plus, Send, Trash2
 } from 'lucide-react';
 import { formatDate as fmtDate } from '@/lib/date';
 import { fetchCached, invalidateFetchCache } from '@/lib/clientFetchCache';
@@ -128,6 +128,7 @@ export default function PatientDetailPage() {
   const [editing, setEditing] = useState(false);
   const [editForm, setEditForm] = useState({ name: '', age: '', sex: '', phone: '', location: '' });
   const [saving, setSaving] = useState(false);
+  const [deletingPatient, setDeletingPatient] = useState(false);
   const [activeTab, setActiveTab] = useState(1); // 1: Visits & Teeth | 2: Medical & Files | 3: Messages & Reviews
   const [showReviews, setShowReviews] = useState(true);
   const [showMessages, setShowMessages] = useState(false);
@@ -445,6 +446,28 @@ export default function PatientDetailPage() {
       return false;
     } finally {
       setSendingMessage(false);
+    }
+  }
+
+  async function handleDeletePatient() {
+    if (!window.confirm(`Delete "${patient?.name || 'this patient'}" and all their visits, treatments, and records? This cannot be undone.`)) return;
+    setDeletingPatient(true);
+    try {
+      const res = await fetch(`/api/dashboard/patients/${id}`, { method: 'DELETE' });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        invalidateFetchCache('/api/dashboard/patients');
+        invalidateFetchCache('/api/dashboard/appointments');
+        invalidateFetchCache('/api/dashboard/attention');
+        showToast('Patient record deleted', 'success');
+        router.push('/dashboard/patients');
+      } else {
+        showToast(data.error || 'Failed to delete patient', 'error');
+        setDeletingPatient(false);
+      }
+    } catch {
+      showToast('Network error', 'error');
+      setDeletingPatient(false);
     }
   }
 
@@ -810,6 +833,16 @@ export default function PatientDetailPage() {
                   <button onClick={() => setEditing(true)} className="h-8 px-3 inline-flex items-center gap-1.5 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 text-xs font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
                     <Edit3 className="w-3.5 h-3.5" />
                     Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleDeletePatient}
+                    disabled={deletingPatient}
+                    title="Delete patient record"
+                    className="h-8 px-3 inline-flex items-center gap-1.5 border border-red-200 dark:border-red-900/50 bg-white dark:bg-gray-900 text-red-600 dark:text-red-400 text-xs font-medium rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    {deletingPatient ? 'Deleting...' : 'Delete'}
                   </button>
                 </>
               )}

@@ -164,3 +164,59 @@ export async function PATCH(req, { params }) {
     return jsonError(error);
   }
 }
+
+export async function DELETE(req, { params }) {
+  const csrfErr = requireCsrf(req);
+  if (csrfErr) return csrfErr;
+  const rateErr = checkRateLimit(req);
+  if (rateErr) return rateErr;
+  try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const canDelete = tenant.isSuperAdmin
+      || tenant.roles?.includes('admin')
+      || tenant.roles?.includes('doctor')
+      || tenant.role === 'admin'
+      || tenant.role === 'doctor';
+    if (!canDelete) {
+      return NextResponse.json({ error: 'Doctor or admin access required to delete patient records' }, { status: 403 });
+    }
+
+    const { id } = await params;
+    if (!id) {
+      return NextResponse.json({ error: 'Patient ID required' }, { status: 400 });
+    }
+
+    const sql = getSql();
+    const existing = await sql`
+      SELECT id, name FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId}
+    `;
+    if (!existing[0]) {
+      return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
+    }
+
+    await sql.begin(async tx => {
+      await tx`
+        DELETE FROM patient_reviews
+        WHERE patient_id = ${id}
+           OR appointment_id IN (SELECT id FROM appointments WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId})
+      `;
+      await tx`DELETE FROM treatment_plans WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId}`;
+      await tx`
+        DELETE FROM media_assets
+        WHERE clinic_id = ${tenant.clinicId}
+          AND (patient_id = ${id} OR appointment_id IN (SELECT id FROM appointments WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId}))
+      `;
+      await tx`DELETE FROM lab_cases WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId}`;
+      await tx`DELETE FROM appointments WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId}`;
+      await tx`DELETE FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId}`;
+    });
+
+    invalidateCache(`patient_detail:${tenant.clinicId}:${id}`);
+    logger.info('PATIENT_DELETED', { id, clinicId: tenant.clinicId });
+    return NextResponse.json({ ok: true, deleted: sanitizeResponse(existing[0]) });
+  } catch (error) {
+    logger.error('PATIENT_DELETE_ERROR', { params, error: error.message });
+    return jsonError(error);
+  }
+}
