@@ -1511,7 +1511,7 @@ function VisitPageInner() {
     setSubmitting(true);
     try {
       const mappedTreatments = selectedTreatments.map(id => getTreatmentName(id));
-      const primaryTreatment = mappedTreatments[0] || form.treatment || 'Walk-in';
+      const primaryTreatment = mappedTreatments[0] || form.treatment || 'Consultation';
       const walkInAge = form.patientAge ? parseInt(form.patientAge, 10) : undefined;
       const paymentPayload = {
         paymentStatus,
@@ -1824,7 +1824,7 @@ function VisitPageInner() {
                 <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 truncate">
                   <span className="font-semibold text-gray-800 dark:text-gray-200">{result.patient_name || 'Walk-in Patient'}</span>
                   <span className="mx-1.5 text-gray-300 dark:text-gray-600">·</span>
-                  <span>{result.treatment || 'Walk-in'}</span>
+                  <span>{result.treatment || 'Consultation'}</span>
                   {Number(result.fees) > 0 && (
                     <>
                       <span className="mx-1.5 text-gray-300 dark:text-gray-600">·</span>

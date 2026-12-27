@@ -341,9 +341,10 @@ export async function generatePrescription({ patient, visit, appointment, clinic
   const rawTreatments = visit?.treatments?.length
     ? visit.treatments
     : (visit?.treatment ? visit.treatment : []);
-  const treatments = Array.isArray(rawTreatments)
+  const treatments = (Array.isArray(rawTreatments)
     ? rawTreatments
-    : String(rawTreatments).split(',').map(t => t.trim()).filter(Boolean);
+    : String(rawTreatments).split(',').map(t => t.trim()).filter(Boolean)
+  ).filter(t => String(t).trim().toLowerCase() !== 'walk-in');
   if (treatments.length > 0) {
     doc.fontSize(Math.max(9, fontSize + 1)).font('Bold');
     doc.text('Treatment:', LM, y);

@@ -98,7 +98,7 @@ export async function createWalkIn(sql, body) {
         chief_complaint, general_examination, extra_oral_examination
       ) VALUES (
         ${clinicId}, gen_random_uuid(), 1, ${resolvedPhone || `w-${Date.now()}`}, ${safePatientName}, ${resolvedPhone}, ${patientId},
-        ${date || today}, ${time || null}, ${treatment || 'Walk-in'}, ${treatments || []}, 'completed',
+        ${date || today}, ${time || null}, ${treatment || 'Consultation'}, ${treatments || []}, 'completed',
         ${consFee}, ${treatFee}, ${medFee},
         ${treatmentFees || {}},
         ${diagnosis || ''}, ${medicines || []}, ${notes || ''},
@@ -120,7 +120,7 @@ export async function createWalkIn(sql, body) {
         actor_type: ACTOR_TYPES.RECEPTION,
         source_type: 'appointment',
         source_id: appt.id,
-        treatment: body.treatment || 'Walk-in',
+        treatment: body.treatment || 'Consultation',
         mode: 'create_walk_in',
       }));
     }
@@ -170,9 +170,9 @@ export async function createWalkIn(sql, body) {
   notifyActivity({
     type: 'walkin_created',
     title: `Walk-in logged · ${safePatientName}`,
-    detail: treatment || 'Walk-in',
+    detail: treatment || 'Consultation',
     patientId: appointment.patient_id,
   });
 
-  return { appointment, patient_name: safePatientName, treatment: treatment || 'Walk-in', fees: consFee + treatFee + medFee };
+  return { appointment, patient_name: safePatientName, treatment: treatment || 'Consultation', fees: consFee + treatFee + medFee };
 }
