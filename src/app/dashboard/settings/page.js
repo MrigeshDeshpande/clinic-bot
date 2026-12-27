@@ -3,7 +3,8 @@
 import { useState, useEffect, useContext, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { ToastContext } from '../layout';
-import { Settings, Stethoscope, FileText, ClipboardCheck, Star, Plus, Trash2, Save, ImageIcon, Palette, CheckSquare, Languages, AlertTriangle, Pill, Search, ChevronDown, RotateCcw, GripVertical, Eye, EyeOff, LayoutPanelTop } from 'lucide-react';
+import { Settings, Stethoscope, FileText, ClipboardCheck, Star, Plus, Trash2, Save, ImageIcon, Palette, CheckSquare, Languages, AlertTriangle, Pill, Search, ChevronDown, RotateCcw, GripVertical, Eye, EyeOff, LayoutPanelTop, Users, Building2, Shield, Check, X, Pencil } from 'lucide-react';
+import { CLINIC_RESOURCES, DEFAULT_RBAC, normalizeRbac, slugifyRoleKey } from '@/lib/rbac';
 import { CATEGORIES, TREATMENTS, getTreatmentName } from '@/lib/treatments';
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
@@ -28,6 +29,7 @@ const MEDICINE_CATEGORIES = {
 
 const TABS = [
   { id: 'clinic', label: 'Clinic', icon: Settings },
+  { id: 'team', label: 'Team & Staff', icon: Users },
   { id: 'doctor', label: 'Doctor', icon: Stethoscope },
   { id: 'prescription', label: 'Prescription', icon: FileText },
   { id: 'treatments', label: 'Treatments', icon: Star },
@@ -40,11 +42,33 @@ const DEFAULT_COLOR = '#0d1b2a';
 const DEFAULT_ACCENT = '#3a86c8';
 
 export default function SettingsPage() {
-  const { showToast } = useContext(ToastContext);
+  const { showToast, activeClinic, refreshClinic, userRole, userRoles, isSuperAdmin } = useContext(ToastContext);
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('clinic');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [clinicProfile, setClinicProfile] = useState({
+    name: '',
+    subtitle: '',
+    phone: '',
+    email: '',
+    address: '',
+    upi_id: '',
+    whatsapp_phone_number_id: '',
+    whatsapp_access_token: '',
+  });
+  const [clinicUsers, setClinicUsers] = useState([]);
+  const [usersLoading, setUsersLoading] = useState(false);
+  const [newUser, setNewUser] = useState({ name: '', email: '', roles: ['doctor'], password: '' });
+  const [creatingUser, setCreatingUser] = useState(false);
+  const [rbacConfig, setRbacConfig] = useState(DEFAULT_RBAC);
+  const [newRoleName, setNewRoleName] = useState('');
+  const [savingRbac, setSavingRbac] = useState(false);
+  const [editingRolesUserId, setEditingRolesUserId] = useState(null);
+  const [teamSubTab, setTeamSubTab] = useState('members');
+  const [showAddStaff, setShowAddStaff] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [savingUserEdit, setSavingUserEdit] = useState(false);
   const [medicineSearch, setMedicineSearch] = useState('');
   const [openCategories, setOpenCategories] = useState(new Set(Object.keys(MEDICINE_CATEGORIES)));
   const [showCustomInput, setShowCustomInput] = useState(false);
@@ -86,6 +110,263 @@ export default function SettingsPage() {
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (activeClinic) {
+      setClinicProfile({
+        name: activeClinic.name || '',
+        subtitle: activeClinic.subtitle || '',
+        phone: activeClinic.phone || '',
+        email: activeClinic.email || '',
+        address: activeClinic.address || '',
+        upi_id: activeClinic.upi_id || '',
+        whatsapp_phone_number_id: activeClinic.whatsapp_phone_number_id || '',
+        whatsapp_access_token: '',
+      });
+    }
+  }, [activeClinic]);
+
+  async function loadClinicUsers() {
+    setUsersLoading(true);
+    try {
+      const [uRes, rRes] = await Promise.all([
+        fetch('/api/dashboard/clinic/users'),
+        fetch('/api/dashboard/clinic/rbac'),
+      ]);
+      if (uRes.ok) {
+        const d = await uRes.json();
+        setClinicUsers(d.users || []);
+      }
+      if (rRes.ok) {
+        const rd = await rRes.json();
+        if (rd.rbac) setRbacConfig(normalizeRbac(rd.rbac));
+      }
+    } catch {
+      showToast('Failed to load clinic staff', 'error');
+    }
+    setUsersLoading(false);
+  }
+
+  async function saveRbac(nextRbac = rbacConfig, toastMsg = 'Role permissions saved') {
+    setSavingRbac(true);
+    try {
+      const res = await fetch('/api/dashboard/clinic/rbac', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ rbac: nextRbac }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (data.rbac) setRbacConfig(normalizeRbac(data.rbac));
+        showToast(toastMsg, 'success');
+        refreshClinic?.();
+      } else {
+        showToast(data.error || 'Failed to save permissions', 'error');
+      }
+    } catch {
+      showToast('Network error', 'error');
+    }
+    setSavingRbac(false);
+  }
+
+  async function handleAddCustomRole(e) {
+    e.preventDefault();
+    const label = newRoleName.trim();
+    const key = slugifyRoleKey(label);
+    if (!label || !key || key === 'admin' || key === 'super_admin') {
+      showToast('Enter a valid custom role name', 'error');
+      return;
+    }
+    if (rbacConfig.roles[key]) {
+      showToast('A role with this name already exists', 'error');
+      return;
+    }
+    const emptyPerms = {};
+    for (const r of CLINIC_RESOURCES) emptyPerms[r.key] = r.key === 'overview';
+    const next = {
+      ...rbacConfig,
+      roles: {
+        ...rbacConfig.roles,
+        [key]: { label, system: false, permissions: emptyPerms },
+      },
+    };
+    setRbacConfig(next);
+    setNewRoleName('');
+    await saveRbac(next, `Custom role "${label}" created`);
+  }
+
+  async function handleDeleteCustomRole(roleKey) {
+    const roleObj = rbacConfig.roles[roleKey];
+    if (!roleObj || roleObj.system) return;
+    const nextRoles = { ...rbacConfig.roles };
+    delete nextRoles[roleKey];
+    const next = { ...rbacConfig, roles: nextRoles };
+    setRbacConfig(next);
+    await saveRbac(next, `Removed role "${roleObj.label}"`);
+  }
+
+  function toggleRolePermission(roleKey, resourceKey) {
+    setRbacConfig(prev => {
+      const roleObj = prev.roles[roleKey];
+      if (!roleObj) return prev;
+      return {
+        ...prev,
+        roles: {
+          ...prev.roles,
+          [roleKey]: {
+            ...roleObj,
+            permissions: {
+              ...roleObj.permissions,
+              [resourceKey]: !roleObj.permissions?.[resourceKey],
+            },
+          },
+        },
+      };
+    });
+  }
+
+  function toggleHiddenTab(resourceKey) {
+    if (resourceKey === 'overview' || resourceKey === 'settings') return;
+    setRbacConfig(prev => {
+      const current = Array.isArray(prev.hiddenTabs) ? prev.hiddenTabs : [];
+      const next = current.includes(resourceKey)
+        ? current.filter(k => k !== resourceKey)
+        : [...current, resourceKey];
+      return { ...prev, hiddenTabs: next };
+    });
+  }
+
+  async function handleToggleUserRole(user, roleKey) {
+    const current = Array.isArray(user.roles) && user.roles.length ? user.roles : [user.role];
+    const exists = current.includes(roleKey);
+    const nextRoles = exists ? current.filter(r => r !== roleKey) : [...current, roleKey];
+    if (nextRoles.length === 0) {
+      showToast('User must have at least one role', 'error');
+      return;
+    }
+    try {
+      const res = await fetch('/api/dashboard/clinic/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: user.id, roles: nextRoles }),
+      });
+      if (res.ok) {
+        showToast(`Updated roles for ${user.name}`, 'success');
+        loadClinicUsers();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Failed to update roles', 'error');
+      }
+    } catch {
+      showToast('Network error', 'error');
+    }
+  }
+
+  useEffect(() => {
+    if (activeTab === 'team') {
+      loadClinicUsers();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
+
+  async function saveClinicProfile() {
+    setSaving(true);
+    try {
+      const payload = { ...clinicProfile };
+      if (!payload.whatsapp_access_token) delete payload.whatsapp_access_token;
+      const res = await fetch('/api/dashboard/clinic/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast('Clinic profile updated', 'success');
+        setClinicProfile(prev => ({ ...prev, whatsapp_access_token: '' }));
+        refreshClinic?.();
+      } else {
+        showToast(data.error || 'Failed to update clinic profile', 'error');
+      }
+    } catch {
+      showToast('Network error', 'error');
+    }
+    setSaving(false);
+  }
+
+  async function handleCreateUser(e) {
+    e.preventDefault();
+    setCreatingUser(true);
+    try {
+      const res = await fetch('/api/dashboard/clinic/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newUser),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast('Staff member added', 'success');
+        setNewUser({ name: '', email: '', roles: ['doctor'], password: '' });
+        setShowAddStaff(false);
+        loadClinicUsers();
+      } else {
+        showToast(data.error || 'Failed to add staff member', 'error');
+      }
+    } catch {
+      showToast('Network error', 'error');
+    }
+    setCreatingUser(false);
+  }
+
+  async function handleToggleUserActive(user) {
+    try {
+      const res = await fetch('/api/dashboard/clinic/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: user.id, is_active: !user.is_active }),
+      });
+      if (res.ok) {
+        showToast(user.is_active ? 'User deactivated' : 'User activated', 'success');
+        loadClinicUsers();
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(data.error || 'Failed to update user', 'error');
+      }
+    } catch {
+      showToast('Network error', 'error');
+    }
+  }
+
+  async function handleUpdateUser(e) {
+    e.preventDefault();
+    if (!editingUser) return;
+    setSavingUserEdit(true);
+    try {
+      const payload = {
+        id: editingUser.id,
+        name: editingUser.name,
+        email: editingUser.email,
+        roles: editingUser.roles,
+      };
+      if (editingUser.password) payload.password = editingUser.password;
+      const res = await fetch('/api/dashboard/clinic/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast('Staff details updated', 'success');
+        setEditingUser(null);
+        loadClinicUsers();
+        refreshClinic?.();
+      } else {
+        showToast(data.error || 'Failed to update staff member', 'error');
+      }
+    } catch {
+      showToast('Network error', 'error');
+    }
+    setSavingUserEdit(false);
+  }
 
   async function saveSettings(key) {
     setSaving(true);
@@ -460,7 +741,7 @@ export default function SettingsPage() {
   }
 
   function inputClass() {
-    return 'w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 focus:border-emerald-500 transition-all';
+    return 'w-full px-3.5 py-2.5 text-sm rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all';
   }
 
   function labelClass() {
@@ -468,7 +749,7 @@ export default function SettingsPage() {
   }
 
   function cardClass() {
-    return 'bg-white dark:bg-gray-900 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm overflow-hidden';
+    return 'bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 shadow-xs overflow-hidden';
   }
 
   function renderTabButton(tab) {
@@ -509,6 +790,16 @@ export default function SettingsPage() {
     );
   }
 
+  const canAccessSettings = isSuperAdmin || (userRoles || [userRole]).includes('admin');
+  if (!canAccessSettings && userRole) {
+    return (
+      <div className="max-w-lg mx-auto mt-12 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl p-6 text-center space-y-2">
+        <h1 className="text-base font-bold text-gray-900 dark:text-gray-100">Admin Access Required</h1>
+        <p className="text-xs text-gray-500 dark:text-gray-400">Only clinic admins can view or modify clinic settings and staff.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="bg-gray-50 dark:bg-gray-950">
       <div className="max-w-5xl mx-auto space-y-6 pb-10">
@@ -544,7 +835,7 @@ export default function SettingsPage() {
                 <div>
                   <label className={labelClass()}>Instagram Handle</label>
                   <input className={inputClass()} value={settings.clinic.instagram || ''}
-                    onChange={e => updateSetting('clinic', 'instagram', e.target.value)} placeholder="shribalaji_adc" />
+                    onChange={e => updateSetting('clinic', 'instagram', e.target.value)} placeholder="clinic_handle" />
                 </div>
                 <div className="md:col-span-2">
                   <label className={labelClass()}>Google Maps Review URL</label>
@@ -572,6 +863,457 @@ export default function SettingsPage() {
                 </button>
               </div>
             </div>
+
+            {/* Active Clinic Tenant Identity & Integrations */}
+            <div className={cardClass()}>
+              <div className="px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-gray-50/80 to-teal-50/80 dark:from-gray-800/50 dark:to-teal-900/20 flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-teal-600 dark:text-teal-400" />
+                <div>
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">Clinic Identity &amp; Integrations</h2>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Scoped to {activeClinic?.name || 'current clinic'} ({activeClinic?.slug || 'default'})</p>
+                </div>
+              </div>
+              <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <label className={labelClass()}>Clinic Name</label>
+                  <input className={inputClass()} value={clinicProfile.name}
+                    onChange={e => setClinicProfile(p => ({ ...p, name: e.target.value }))} placeholder="Clinic Name" />
+                </div>
+                <div>
+                  <label className={labelClass()}>Subtitle / Tagline</label>
+                  <input className={inputClass()} value={clinicProfile.subtitle}
+                    onChange={e => setClinicProfile(p => ({ ...p, subtitle: e.target.value }))} placeholder="Dental Care & Implant Center" />
+                </div>
+                <div>
+                  <label className={labelClass()}>Clinic Phone</label>
+                  <input className={inputClass()} value={clinicProfile.phone}
+                    onChange={e => setClinicProfile(p => ({ ...p, phone: e.target.value }))} placeholder="+91 98765 43210" />
+                </div>
+                <div>
+                  <label className={labelClass()}>Clinic Email</label>
+                  <input className={inputClass()} value={clinicProfile.email}
+                    onChange={e => setClinicProfile(p => ({ ...p, email: e.target.value }))} placeholder="clinic@example.com" />
+                </div>
+                <div className="md:col-span-2">
+                  <label className={labelClass()}>Clinic Address</label>
+                  <input className={inputClass()} value={clinicProfile.address}
+                    onChange={e => setClinicProfile(p => ({ ...p, address: e.target.value }))} placeholder="Full street address" />
+                </div>
+                <div>
+                  <label className={labelClass()}>UPI ID</label>
+                  <input className={inputClass()} value={clinicProfile.upi_id}
+                    onChange={e => setClinicProfile(p => ({ ...p, upi_id: e.target.value }))} placeholder="clinic@upi" />
+                </div>
+                <div>
+                  <label className={labelClass()}>WhatsApp Phone Number ID</label>
+                  <input className={inputClass()} value={clinicProfile.whatsapp_phone_number_id}
+                    onChange={e => setClinicProfile(p => ({ ...p, whatsapp_phone_number_id: e.target.value }))} placeholder="Meta Phone Number ID" />
+                </div>
+                <div className="md:col-span-2">
+                  <label className={labelClass()}>WhatsApp Access Token (leave blank to keep existing)</label>
+                  <input type="password" className={inputClass()} value={clinicProfile.whatsapp_access_token}
+                    onChange={e => setClinicProfile(p => ({ ...p, whatsapp_access_token: e.target.value }))} placeholder="••••••••••••••••" />
+                </div>
+              </div>
+              <div className="px-6 py-4 border-t border-gray-100 dark:border-gray-800 flex justify-end">
+                <button onClick={saveClinicProfile} disabled={saving}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium rounded-xl transition-all disabled:opacity-50 cursor-pointer">
+                  <Save className="w-4 h-4" />
+                  {saving ? 'Saving...' : 'Save Clinic Identity'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ── TEAM & STAFF TAB ── */}
+        {activeTab === 'team' && (
+          <div className="space-y-5">
+            {/* Sub-header + Segmented Switch + Add Staff CTA */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="inline-flex bg-gray-100 dark:bg-gray-800 p-1 rounded-xl h-10 self-start">
+                <button
+                  type="button"
+                  onClick={() => setTeamSubTab('members')}
+                  className={`px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    teamSubTab === 'members'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                  }`}
+                >
+                  Team Members ({clinicUsers.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTeamSubTab('roles')}
+                  className={`px-3.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                    teamSubTab === 'roles'
+                      ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 shadow-xs'
+                      : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
+                  }`}
+                >
+                  Roles &amp; Tab Permissions
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddStaff(true)}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-xs transition-colors cursor-pointer self-start"
+              >
+                <Plus className="w-4 h-4" />
+                Add Staff Member
+              </button>
+            </div>
+
+            {teamSubTab === 'members' && (
+              <div className={cardClass().replace('overflow-hidden', 'overflow-visible')}>
+                <div className="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex items-center justify-between">
+                  <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Clinic Team ({clinicUsers.length})</h2>
+                </div>
+                <div className="divide-y divide-gray-100 dark:divide-gray-800">
+                  {usersLoading ? (
+                    <p className="p-5 text-sm text-gray-400">Loading staff...</p>
+                  ) : clinicUsers.length === 0 ? (
+                    <div className="text-center py-12 px-4">
+                      <Users className="w-8 h-8 text-gray-300 dark:text-gray-600 mx-auto mb-2" />
+                      <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">No staff users yet</p>
+                      <p className="text-xs text-gray-500 mt-1">Click Add Staff Member to invite doctors or receptionists</p>
+                    </div>
+                  ) : (
+                    clinicUsers.map(u => (
+                      <div key={u.id} className="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-gray-50/60 dark:hover:bg-gray-800/30">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 flex items-center justify-center text-xs font-semibold text-gray-700 dark:text-gray-200 shrink-0">
+                            {(u.name || '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">{u.name}</p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{u.email}</p>
+                          </div>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {(Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role]).map(rk => {
+                              const label = rk === 'admin' ? 'Clinic Admin' : (rbacConfig.roles?.[rk]?.label || rk);
+                              return (
+                                <span
+                                  key={rk}
+                                  className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-semibold"
+                                >
+                                  <Check className="w-3 h-3" />
+                                  {label}
+                                </span>
+                              );
+                            })}
+                            <div className="relative">
+                              <button
+                                type="button"
+                                onClick={() => setEditingRolesUserId(prev => (prev === u.id ? null : u.id))}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dashed border-gray-300 dark:border-gray-600 text-[11px] font-medium text-gray-500 dark:text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 hover:border-gray-400 cursor-pointer"
+                              >
+                                <Plus className="w-3 h-3" />
+                                Edit Roles
+                              </button>
+                              {editingRolesUserId === u.id && (
+                                <div className="absolute right-0 top-full mt-1.5 z-30 w-52 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-xl p-2 space-y-1">
+                                  <div className="flex items-center justify-between px-2 py-1 border-b border-gray-100 dark:border-gray-800">
+                                    <span className="text-[11px] font-semibold text-gray-500 uppercase">Assign Roles</span>
+                                    <button type="button" onClick={() => setEditingRolesUserId(null)} className="text-gray-400 hover:text-gray-600 cursor-pointer">
+                                      <X className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+                                  {[['admin', 'Clinic Admin'], ...Object.entries(rbacConfig.roles || {}).map(([k, r]) => [k, r.label])].map(([key, label]) => {
+                                    const userRoleList = Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role];
+                                    const active = userRoleList.includes(key);
+                                    return (
+                                      <label
+                                        key={key}
+                                        className="flex items-center gap-2 px-2 py-1.5 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 text-xs font-medium text-gray-800 dark:text-gray-200 cursor-pointer"
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={active}
+                                          onChange={() => handleToggleUserRole(u, key)}
+                                          className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                                        />
+                                        {label}
+                                      </label>
+                                    );
+                                  })}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => setEditingUser({
+                              id: u.id,
+                              name: u.name || '',
+                              email: u.email || '',
+                              roles: Array.isArray(u.roles) && u.roles.length ? u.roles : [u.role || 'doctor'],
+                              password: '',
+                            })}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                            title="Edit name, email, roles or password"
+                          >
+                            <Pencil className="w-3 h-3" />
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleUserActive(u)}
+                            className={`px-2.5 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                              u.is_active
+                                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300 hover:bg-emerald-100'
+                                : 'bg-red-50 text-red-700 dark:bg-red-900/30 dark:text-red-300 hover:bg-red-100'
+                            }`}
+                          >
+                            {u.is_active ? 'Active' : 'Inactive'}
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Roles & Tab Permissions Matrix */}
+            {teamSubTab === 'roles' && (
+            <div className={cardClass()}>
+              <div className="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                  <div>
+                    <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Roles &amp; Tab Permissions</h2>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">
+                      Clinic Admin always has full access; customize tabs for other roles or add a custom role
+                    </p>
+                  </div>
+                </div>
+                <form onSubmit={handleAddCustomRole} className="flex items-center gap-2">
+                  <input
+                    value={newRoleName}
+                    onChange={e => setNewRoleName(e.target.value)}
+                    placeholder="New role (e.g. Hygienist)"
+                    className="px-3 py-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs text-gray-900 dark:text-gray-100"
+                  />
+                  <button
+                    type="submit"
+                    disabled={savingRbac}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Add Role
+                  </button>
+                </form>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800/60">
+                      <th className="py-3 px-5 font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Tab / Feature</th>
+                      <th className="py-3 px-4 text-center font-semibold text-blue-700 dark:text-blue-300">Clinic Sidebar (Admin)</th>
+                      {Object.entries(rbacConfig.roles || {}).map(([roleKey, roleObj]) => (
+                        <th key={roleKey} className="py-3 px-4 text-center font-semibold text-gray-700 dark:text-gray-200">
+                          <div className="inline-flex items-center gap-1.5">
+                            <span>{roleObj.label}</span>
+                            {!roleObj.system && (
+                              <button
+                                type="button"
+                                title={`Remove ${roleObj.label}`}
+                                onClick={() => handleDeleteCustomRole(roleKey)}
+                                className="text-red-500 hover:text-red-700 cursor-pointer"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                    {CLINIC_RESOURCES.map(res => {
+                      const isLocked = res.key === 'overview' || res.key === 'settings';
+                      const isVisibleInSidebar = !(rbacConfig.hiddenTabs || []).includes(res.key);
+                      return (
+                      <tr key={res.key} className="hover:bg-gray-50/70 dark:hover:bg-gray-800/40">
+                        <td className="py-2.5 px-5 font-medium text-gray-800 dark:text-gray-200">{res.label}</td>
+                        <td className="py-2.5 px-4 text-center">
+                          <input
+                            type="checkbox"
+                            disabled={isLocked}
+                            title={isLocked ? 'Always visible' : 'Show/hide in left sidebar for everyone including Admin'}
+                            checked={isVisibleInSidebar}
+                            onChange={() => toggleHiddenTab(res.key)}
+                            className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer disabled:opacity-40"
+                          />
+                        </td>
+                        {Object.entries(rbacConfig.roles || {}).map(([roleKey, roleObj]) => (
+                          <td key={roleKey} className="py-2.5 px-4 text-center">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(roleObj.permissions?.[res.key])}
+                              onChange={() => toggleRolePermission(roleKey, res.key)}
+                              className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
+                            />
+                          </td>
+                        ))}
+                      </tr>
+                    );})}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="px-5 py-3.5 border-t border-gray-100 dark:border-gray-800 flex justify-end">
+                <button
+                  type="button"
+                  disabled={savingRbac}
+                  onClick={() => saveRbac()}
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <Save className="w-3.5 h-3.5" />
+                  {savingRbac ? 'Saving...' : 'Save Role Permissions'}
+                </button>
+              </div>
+            </div>
+            )}
+
+            {/* Add Staff Member Modal */}
+            {showAddStaff && (
+              <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowAddStaff(false)}>
+                <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                  <div className="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Add Staff Member</h3>
+                    <button type="button" onClick={() => setShowAddStaff(false)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <form onSubmit={handleCreateUser} className="p-5 space-y-3.5 text-xs">
+                    <div>
+                      <label className={labelClass()}>Full Name</label>
+                      <input required className={`${inputClass()} mt-1`} value={newUser.name}
+                        onChange={e => setNewUser(u => ({ ...u, name: e.target.value }))} placeholder="Dr. Priya Sharma" />
+                    </div>
+                    <div>
+                      <label className={labelClass()}>Email</label>
+                      <input required type="email" className={`${inputClass()} mt-1`} value={newUser.email}
+                        onChange={e => setNewUser(u => ({ ...u, email: e.target.value }))} placeholder="priya@clinic.com" />
+                    </div>
+                    <div>
+                      <label className={labelClass()}>Roles (select one or more)</label>
+                      <div className="flex flex-wrap gap-2 mt-1.5">
+                        {[['admin', 'Clinic Admin'], ...Object.entries(rbacConfig.roles || {}).map(([k, r]) => [k, r.label])].map(([key, label]) => {
+                          const active = newUser.roles.includes(key);
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setNewUser(u => {
+                                const has = u.roles.includes(key);
+                                const next = has ? u.roles.filter(r => r !== key) : [...u.roles, key];
+                                return { ...u, roles: next.length ? next : u.roles };
+                              })}
+                              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-blue-600 border-blue-600 text-white'
+                                  : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelClass()}>Password (min 6 characters)</label>
+                      <input required type="password" minLength={6} className={`${inputClass()} mt-1`} value={newUser.password}
+                        onChange={e => setNewUser(u => ({ ...u, password: e.target.value }))} placeholder="••••••••" />
+                    </div>
+                    <div className="pt-2 flex justify-end gap-2">
+                      <button type="button" onClick={() => setShowAddStaff(false)} className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium cursor-pointer">
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={creatingUser}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl disabled:opacity-50 cursor-pointer">
+                        <Plus className="w-3.5 h-3.5" />
+                        {creatingUser ? 'Adding...' : 'Add Staff'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* Edit Staff Member Modal */}
+            {editingUser && (
+              <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setEditingUser(null)}>
+                <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 shadow-2xl w-full max-w-md overflow-hidden" onClick={e => e.stopPropagation()}>
+                  <div className="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-gray-900 dark:text-gray-100">Edit Staff Member</h3>
+                    <button type="button" onClick={() => setEditingUser(null)} className="p-1 rounded-lg text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 cursor-pointer">
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                  <form onSubmit={handleUpdateUser} className="p-5 space-y-3.5 text-xs">
+                    <div>
+                      <label className={labelClass()}>Full Name</label>
+                      <input required className={`${inputClass()} mt-1`} value={editingUser.name}
+                        onChange={e => setEditingUser(u => ({ ...u, name: e.target.value }))} placeholder="Dr. Priya Sharma" />
+                    </div>
+                    <div>
+                      <label className={labelClass()}>Email</label>
+                      <input required type="email" className={`${inputClass()} mt-1`} value={editingUser.email}
+                        onChange={e => setEditingUser(u => ({ ...u, email: e.target.value }))} placeholder="priya@clinic.com" />
+                    </div>
+                    <div>
+                      <label className={labelClass()}>Roles (select one or more)</label>
+                      <div className="flex flex-wrap gap-2 mt-1.5">
+                        {[['admin', 'Clinic Admin'], ...Object.entries(rbacConfig.roles || {}).map(([k, r]) => [k, r.label])].map(([key, label]) => {
+                          const active = editingUser.roles.includes(key);
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              onClick={() => setEditingUser(u => {
+                                const has = u.roles.includes(key);
+                                const next = has ? u.roles.filter(r => r !== key) : [...u.roles, key];
+                                return { ...u, roles: next.length ? next : u.roles };
+                              })}
+                              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer ${
+                                active
+                                  ? 'bg-blue-600 border-blue-600 text-white'
+                                  : 'bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-300'
+                              }`}
+                            >
+                              {label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div>
+                      <label className={labelClass()}>New Password (optional)</label>
+                      <input type="password" minLength={6} className={`${inputClass()} mt-1`} value={editingUser.password}
+                        onChange={e => setEditingUser(u => ({ ...u, password: e.target.value }))} placeholder="Leave blank to keep current password" />
+                    </div>
+                    <div className="pt-2 flex justify-end gap-2">
+                      <button type="button" onClick={() => setEditingUser(null)} className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-medium cursor-pointer">
+                        Cancel
+                      </button>
+                      <button type="submit" disabled={savingUserEdit}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl disabled:opacity-50 cursor-pointer">
+                        <Save className="w-3.5 h-3.5" />
+                        {savingUserEdit ? 'Saving...' : 'Save Changes'}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -591,7 +1333,7 @@ export default function SettingsPage() {
                 <div>
                   <label className={labelClass()}>Registration Number</label>
                   <input className={inputClass()} value={settings.doctor.registration || ''}
-                    onChange={e => updateSetting('doctor', 'registration', e.target.value)} placeholder="CGDC/G/24/4198" />
+                    onChange={e => updateSetting('doctor', 'registration', e.target.value)} placeholder="State Dental Council Reg. No." />
                 </div>
                 <div className="md:col-span-2">
                   <label className={labelClass()}>Designation / Title</label>
@@ -651,7 +1393,7 @@ export default function SettingsPage() {
                 <div>
                   <label className={labelClass()}>Watermark Text</label>
                   <input className={inputClass()} value={settings.prescription.watermark_text || ''}
-                    onChange={e => updateSetting('prescription', 'watermark_text', e.target.value)} placeholder="Shri Balaji" />
+                    onChange={e => updateSetting('prescription', 'watermark_text', e.target.value)} placeholder={activeClinic?.name || 'Clinic Name'} />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <label className="flex items-center gap-3 p-3 rounded-xl border border-gray-200 dark:border-gray-700 cursor-pointer hover:bg-gray-50 dark:hover:bg-gray-800 transition-all">
