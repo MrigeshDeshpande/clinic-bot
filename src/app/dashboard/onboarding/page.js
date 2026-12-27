@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useContext } from 'react';
-import { Building2, Plus, Users, CalendarDays, MessageSquare, ArrowRightLeft, CheckCircle2, X, Trash2 } from 'lucide-react';
+import { Building2, Plus, Users, CalendarDays, MessageSquare, ArrowRightLeft, CheckCircle2, X, Trash2, RotateCcw } from 'lucide-react';
 import { ToastContext } from '@/app/dashboard/layout';
 
 export default function ClinicOnboardingPage() {
@@ -103,6 +103,27 @@ export default function ClinicOnboardingPage() {
       } else {
         const d = await res.json();
         showToast?.(d.error || 'Failed to switch clinic', 'error');
+      }
+    } catch {
+      showToast?.('Network error', 'error');
+    }
+  }
+
+  async function handleResetClinicData(clinic) {
+    if (!window.confirm(`Wipe all patients, appointments, treatments, expenses, inventory, and messages for "${clinic.name}"? Staff logins and clinic settings will be kept. This cannot be undone.`)) return;
+    try {
+      const res = await fetch('/api/dashboard/clinics/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicId: clinic.id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast?.(`Cleared all clinical data for ${clinic.name}`, 'success');
+        loadClinics();
+        refreshClinic?.();
+      } else {
+        showToast?.(data.error || 'Failed to wipe clinic data', 'error');
       }
     } catch {
       showToast?.('Network error', 'error');
@@ -257,6 +278,15 @@ export default function ClinicOnboardingPage() {
                       className="px-2.5 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
                     >
                       {c.is_active ? 'Pause' : 'Activate'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleResetClinicData(c)}
+                      title="Wipe all clinical/test data (keeps clinic, staff logins & settings)"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-900/50 text-xs font-medium text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      Wipe Data
                     </button>
                     <button
                       type="button"

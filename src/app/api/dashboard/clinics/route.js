@@ -203,11 +203,11 @@ const TENANT_TABLES = [
   'media_assets',
   'lab_cases',
   'appointments',
+  'messages',
+  'sessions',
   'patients',
   'clinic_expenses',
   'clinic_inventory',
-  'sessions',
-  'messages',
   'blocked_dates',
   'settings',
 ];
@@ -229,9 +229,15 @@ export async function DELETE(req) {
     await runMigrations();
     const sql = getSql();
     const deleted = await sql.begin(async tx => {
-      await Promise.all(
-        TENANT_TABLES.map(tbl => tx.unsafe(`DELETE FROM ${tbl} WHERE clinic_id = $1`, [id]))
+      await tx.unsafe(
+        `DELETE FROM patient_reviews
+         WHERE appointment_id IN (SELECT id FROM appointments WHERE clinic_id = $1)
+            OR patient_id IN (SELECT id FROM patients WHERE clinic_id = $1)`,
+        [id]
       );
+      for (const tbl of TENANT_TABLES) {
+        await tx.unsafe(`DELETE FROM ${tbl} WHERE clinic_id = $1`, [id]);
+      }
       return tx`DELETE FROM clinics WHERE id = ${id} RETURNING id, name`;
     });
 
