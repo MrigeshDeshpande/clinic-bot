@@ -1,16 +1,21 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
-import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
+import { checkRateLimit, requirePermission, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getCached, setCache } from '@/lib/dataCache';
 
 export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'stats');
+    if (roleErr) return roleErr;
     const { searchParams } = new URL(req.url);
     const period = searchParams.get('period') || 'week';
-    const cacheKey = `stats:${period}`;
+    const cacheKey = `stats:${tenant.clinicId}:${period}`;
     const cached = getCached(cacheKey, 120_000);
     if (cached) return NextResponse.json(cached);
 
@@ -55,7 +60,7 @@ export async function GET(req) {
                COUNT(*) FILTER (WHERE a.status IN ('confirmed','completed')) AS total,
                COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges) FILTER (WHERE a.status = 'completed'), 0) AS revenue
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
         GROUP BY a.date
         ORDER BY a.date ASC
       `,
@@ -64,7 +69,7 @@ export async function GET(req) {
         SELECT a.treatment, COUNT(*) AS count,
                COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS revenue
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed' AND a.treatment IS NOT NULL
         GROUP BY a.treatment
         ORDER BY count DESC
@@ -82,7 +87,7 @@ export async function GET(req) {
             NULLIF(COUNT(*) FILTER (WHERE a.status IN ('completed','no_show')), 0) * 100, 1
           ) AS no_show_pct
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
       `,
       // Today's stats
       sql`
@@ -90,25 +95,26 @@ export async function GET(req) {
           COUNT(*) AS today_appointments,
           COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS today_revenue
         FROM appointments a
-        WHERE a.date = ${todayStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date = ${todayStr}
           AND a.status IN ('confirmed', 'completed')
       `,
       // New patients this month
       sql`
         SELECT COUNT(*) AS count
         FROM patients p
-        WHERE p.created_at >= ${monthStart}::date
+        WHERE p.clinic_id = ${tenant.clinicId} AND p.created_at >= ${monthStart}::date
       `,
       // Total patients
       sql`
         SELECT COUNT(*) AS count
         FROM patients
+        WHERE clinic_id = ${tenant.clinicId}
       `,
       // Total appointments in period
       sql`
         SELECT COUNT(*) AS count
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status IN ('confirmed', 'completed', 'no_show')
       `,
       // Peak hours — time slots with most completed appointments
@@ -116,7 +122,7 @@ export async function GET(req) {
         SELECT a.time, COUNT(*) AS count,
                COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS revenue
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed'
         GROUP BY a.time
         ORDER BY count DESC
@@ -128,7 +134,7 @@ export async function GET(req) {
           COUNT(DISTINCT a.patient_id) AS returning_patients,
           COUNT(DISTINCT a.wa_id) AS total_patients
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed'
           AND a.patient_id IS NOT NULL
       `,
@@ -138,7 +144,7 @@ export async function GET(req) {
           COUNT(*) FILTER (WHERE a.status = 'completed') AS total_visits,
           COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS total_revenue
         FROM appointments a
-        WHERE a.date >= ${prevStartStr} AND a.date <= ${prevEndStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${prevStartStr} AND a.date <= ${prevEndStr}
       `,
       // Day of week distribution
       sql`
@@ -147,7 +153,7 @@ export async function GET(req) {
           COUNT(*) AS count,
           COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS revenue
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed'
         GROUP BY EXTRACT(DOW FROM a.date)
         ORDER BY dow
@@ -157,7 +163,7 @@ export async function GET(req) {
         SELECT p.sex, COUNT(*)::int AS count
         FROM appointments a
         JOIN patients p ON a.patient_id = p.id
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed' AND p.sex IS NOT NULL
         GROUP BY p.sex
         ORDER BY count DESC
@@ -175,7 +181,7 @@ export async function GET(req) {
           COUNT(*)::int AS count
         FROM appointments a
         JOIN patients p ON a.patient_id = p.id
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed' AND p.age IS NOT NULL
         GROUP BY age_group
         ORDER BY age_group
@@ -187,7 +193,7 @@ export async function GET(req) {
           COALESCE(SUM(a.treatment_charges), 0) AS treatment,
           COALESCE(SUM(a.medicine_charges), 0) AS medicine
         FROM appointments a
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed'
       `,
       // Top patients by revenue
@@ -199,7 +205,7 @@ export async function GET(req) {
           COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0) AS total_revenue
         FROM appointments a
         LEFT JOIN patients p ON p.id = a.patient_id
-        WHERE a.date >= ${startStr} AND a.date <= ${endStr}
+        WHERE a.clinic_id = ${tenant.clinicId} AND a.date >= ${startStr} AND a.date <= ${endStr}
           AND a.status = 'completed'
           AND a.patient_id IS NOT NULL
         GROUP BY a.patient_id, p.name, a.patient_name

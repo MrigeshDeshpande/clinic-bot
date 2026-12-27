@@ -1,6 +1,16 @@
+import { AsyncLocalStorage } from 'async_hooks';
 import { logger } from '@/lib/logger';
 
 const API_VERSION = 'v19.0';
+const whatsappContextStorage = new AsyncLocalStorage();
+
+export function runWithWhatsAppContext(ctx, fn) {
+  return whatsappContextStorage.run(ctx, fn);
+}
+
+export function getWhatsAppContext() {
+  return whatsappContextStorage.getStore() || null;
+}
 
 // When REPLAY_MODE is active, return mock message IDs without network calls
 function isReplayMode() {
@@ -11,9 +21,10 @@ function mockMsgId() {
   return `replay_mock_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function getCredentials() {
-  const token = process.env.WHATSAPP_ACCESS_TOKEN;
-  const phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+function getCredentials(credsOverride) {
+  const ctx = getWhatsAppContext();
+  const token = credsOverride?.token || ctx?.token || process.env.WHATSAPP_ACCESS_TOKEN;
+  const phoneNumberId = credsOverride?.phoneNumberId || ctx?.phoneNumberId || process.env.WHATSAPP_PHONE_NUMBER_ID;
   if (!token || !phoneNumberId) {
     logger.warn('WHATSAPP_CREDENTIALS_MISSING');
     return null;
@@ -30,12 +41,12 @@ function normalizePhone(num) {
   return '+' + s;
 }
 
-async function apiPost(to, payload) {
+async function apiPost(to, payload, credsOverride) {
   if (isReplayMode()) {
     return mockMsgId();
   }
 
-  const creds = getCredentials();
+  const creds = getCredentials(credsOverride);
   if (!creds) return null;
 
   to = normalizePhone(to);
@@ -86,9 +97,9 @@ async function apiPost(to, payload) {
   return null;
 }
 
-export async function sendText(to, text) {
+export async function sendText(to, text, credsOverride) {
   if (typeof text !== 'string') text = String(text ?? '');
-  return apiPost(to, { type: 'text', text: { preview_url: false, body: text } });
+  return apiPost(to, { type: 'text', text: { preview_url: false, body: text } }, credsOverride);
 }
 
 export async function sendButtons(to, bodyText, buttons) {
@@ -135,7 +146,7 @@ export async function sendList(to, bodyText, buttonLabel, sections) {
   });
 }
 
-export async function sendTemplate(to, templateName, bodyParams, language = 'en') {
+export async function sendTemplate(to, templateName, bodyParams, language = 'en', credsOverride) {
   const components = [];
   if (bodyParams && bodyParams.length > 0) {
     components.push({
@@ -151,10 +162,10 @@ export async function sendTemplate(to, templateName, bodyParams, language = 'en'
       language: { code: language },
       ...(components.length > 0 ? { components } : {}),
     },
-  });
+  }, credsOverride);
 }
 
-export async function sendDocument(to, link, caption, filename) {
+export async function sendDocument(to, link, caption, filename, credsOverride) {
   if (isReplayMode()) return mockMsgId();
 
   return apiPost(to, {
@@ -164,7 +175,7 @@ export async function sendDocument(to, link, caption, filename) {
       caption: caption || '',
       filename: filename || 'document.pdf',
     },
-  });
+  }, credsOverride);
 }
 
 export async function markAsRead(messageId) {

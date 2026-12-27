@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { createPatient, findPatientByPhone } from '@/db/repositories/patientRepository';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError, sanitizeResponse } from '@/lib/apiAuth';
@@ -8,7 +9,9 @@ export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
     const sql = getSql();
+    const tenant = await getRequestTenant(req);
 
     const { searchParams } = new URL(req.url);
     const q = searchParams.get('q') || '';
@@ -28,14 +31,15 @@ export async function GET(req) {
             COUNT(*) FILTER (WHERE status = 'completed') AS visit_count,
             MAX(date) AS last_visit
           FROM appointments
+          WHERE clinic_id = ${tenant.clinicId}
           GROUP BY patient_id
         ) ac ON ac.patient_id = p.id
         LEFT JOIN LATERAL (
           SELECT time FROM appointments
-          WHERE patient_id = p.id AND date = ac.last_visit AND status = 'completed'
+          WHERE patient_id = p.id AND date = ac.last_visit AND status = 'completed' AND clinic_id = ${tenant.clinicId}
           LIMIT 1
         ) lv ON true
-        WHERE p.name ILIKE ${pattern} OR p.phone ILIKE ${pattern}
+        WHERE p.clinic_id = ${tenant.clinicId} AND (p.name ILIKE ${pattern} OR p.phone ILIKE ${pattern})
         ORDER BY p.created_at DESC
         LIMIT ${limit}
       `;
@@ -51,13 +55,15 @@ export async function GET(req) {
             COUNT(*) FILTER (WHERE status = 'completed') AS visit_count,
             MAX(date) AS last_visit
           FROM appointments
+          WHERE clinic_id = ${tenant.clinicId}
           GROUP BY patient_id
         ) ac ON ac.patient_id = p.id
         LEFT JOIN LATERAL (
           SELECT time FROM appointments
-          WHERE patient_id = p.id AND date = ac.last_visit AND status = 'completed'
+          WHERE patient_id = p.id AND date = ac.last_visit AND status = 'completed' AND clinic_id = ${tenant.clinicId}
           LIMIT 1
         ) lv ON true
+        WHERE p.clinic_id = ${tenant.clinicId}
         ORDER BY p.created_at DESC
         LIMIT ${limit}
       `;

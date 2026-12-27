@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { getOrCreate, save } from '@/lib/session';
 import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
@@ -8,11 +9,13 @@ export async function GET(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
 
     const patientRows = await sql`
-      SELECT wa_id, phone FROM patients WHERE id = ${id} LIMIT 1
+      SELECT wa_id, phone FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
     `;
 
     if (!patientRows || patientRows.length === 0) {
@@ -41,6 +44,8 @@ export async function PATCH(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
@@ -51,7 +56,7 @@ export async function PATCH(req, { params }) {
     }
 
     const patientRows = await sql`
-      SELECT wa_id, phone, name FROM patients WHERE id = ${id} LIMIT 1
+      SELECT wa_id, phone, name FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
     `;
 
     if (!patientRows || patientRows.length === 0) {

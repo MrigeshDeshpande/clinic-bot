@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getCached, setCache } from '@/lib/dataCache';
@@ -9,6 +10,8 @@ export async function GET(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const { searchParams } = new URL(req.url);
@@ -16,15 +19,15 @@ export async function GET(req, { params }) {
     const offset = Math.max(parseInt(searchParams.get('offset') || '0', 10), 0);
     const fresh = searchParams.get('fresh') === '1';
 
-    const cacheKey = `patient_messages:${id}:${limit}:${offset}`;
+    const cacheKey = `patient_messages:${tenant.clinicId}:${id}:${limit}:${offset}`;
     if (!fresh) {
       const cached = getCached(cacheKey, 30_000);
       if (cached) return NextResponse.json(cached);
     }
 
-    // Get patient's wa_id first
+    // Get patient's wa_id first (scoped to clinic)
     const patientRows = await sql`
-      SELECT wa_id, phone FROM patients WHERE id = ${id} LIMIT 1
+      SELECT wa_id, phone FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
     `;
 
     if (!patientRows || patientRows.length === 0) {

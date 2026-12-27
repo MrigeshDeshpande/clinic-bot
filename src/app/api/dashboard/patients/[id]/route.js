@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getCached, setCache, invalidateCache } from '@/lib/dataCache';
@@ -8,6 +9,8 @@ export async function GET(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
 
@@ -15,7 +18,7 @@ export async function GET(req, { params }) {
       return NextResponse.json({ error: 'Patient ID required' }, { status: 400 });
     }
 
-    const cacheKey = `patient_detail:${id}`;
+    const cacheKey = `patient_detail:${tenant.clinicId}:${id}`;
     const cached = getCached(cacheKey, 60_000);
     if (cached) return NextResponse.json(cached);
 
@@ -24,11 +27,11 @@ export async function GET(req, { params }) {
         SELECT p.id, p.name, p.phone, p.age, p.sex, p.wa_id, p.created_at,
           p.location, p.allergies, p.chronic_conditions, p.blood_group, p.bp, p.weight, p.medications, p.patient_ratings, p.habits,
           p.address, p.occupation, p.dental_history, p.family_history,
-          (SELECT COUNT(*) FROM appointments a WHERE a.patient_id = p.id AND a.status = 'completed') AS visit_count,
+          (SELECT COUNT(*) FROM appointments a WHERE a.patient_id = p.id AND a.clinic_id = ${tenant.clinicId} AND a.status = 'completed') AS visit_count,
           (SELECT COALESCE(SUM(a.consultation_fee + a.treatment_charges + a.medicine_charges), 0)
-           FROM appointments a WHERE a.patient_id = p.id AND a.status = 'completed') AS total_spent
+           FROM appointments a WHERE a.patient_id = p.id AND a.clinic_id = ${tenant.clinicId} AND a.status = 'completed') AS total_spent
         FROM patients p
-        WHERE p.id = ${id}
+        WHERE p.id = ${id} AND p.clinic_id = ${tenant.clinicId}
         LIMIT 1
       `,
       sql`
@@ -43,12 +46,12 @@ export async function GET(req, { params }) {
                COALESCE(p.name, a.patient_name) AS patient_name
         FROM appointments a
         LEFT JOIN patients p ON p.id = a.patient_id
-        WHERE a.patient_id = ${id}
+        WHERE a.patient_id = ${id} AND a.clinic_id = ${tenant.clinicId}
           AND a.status IN ('completed', 'confirmed', 'no_show')
         ORDER BY a.date DESC, a.time DESC
       `,
       sql`
-        SELECT value FROM settings WHERE key = 'google_maps'
+        SELECT value FROM settings WHERE clinic_id = ${tenant.clinicId} AND key = 'google_maps'
       `,
     ]);
 
@@ -77,6 +80,7 @@ export async function PATCH(req, { params }) {
   if (sizeErr) return sizeErr;
   await runMigrations();
   try {
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
@@ -128,10 +132,10 @@ export async function PATCH(req, { params }) {
     }
 
     setClauses.push('updated_at = NOW()');
-    queryParams.push(id);
+    queryParams.push(id, tenant.clinicId);
 
     const rows = await sql.unsafe(
-      `UPDATE patients SET ${setClauses.join(', ')} WHERE id = $${p} RETURNING *`,
+      `UPDATE patients SET ${setClauses.join(', ')} WHERE id = $${p} AND clinic_id = $${p + 1} RETURNING *`,
       queryParams
     );
 
@@ -143,16 +147,16 @@ export async function PATCH(req, { params }) {
     if (name !== undefined) {
       await sql`
         UPDATE appointments SET patient_name = ${name}, prescription_key = NULL, compiled_document_key = NULL, updated_at = NOW()
-        WHERE patient_id = ${id}
+        WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId}
       `;
     } else {
       await sql`
         UPDATE appointments SET prescription_key = NULL, compiled_document_key = NULL, updated_at = NOW()
-        WHERE patient_id = ${id}
+        WHERE patient_id = ${id} AND clinic_id = ${tenant.clinicId}
       `;
     }
 
-    invalidateCache(`patient_detail:${id}`);
+    invalidateCache(`patient_detail:${tenant.clinicId}:${id}`);
     logger.info('PATIENT_UPDATED', { id, fields: setClauses.map(c => c.split(' =')[0]) });
     return NextResponse.json({ patient: rows[0] });
   } catch (error) {

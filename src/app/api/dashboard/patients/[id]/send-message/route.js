@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { sendText } from '@/lib/whatsapp';
 import { createMessage } from '@/db/repositories/messageRepository';
@@ -17,6 +18,8 @@ export async function POST(req, { params }) {
   const sizeErr = checkBodySize(req);
   if (sizeErr) return sizeErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const { message } = await req.json();
@@ -25,9 +28,9 @@ export async function POST(req, { params }) {
       return NextResponse.json({ error: 'Message is required' }, { status: 400 });
     }
 
-    // Get patient info
+    // Get patient info (scoped to clinic)
     const patientRows = await sql`
-      SELECT id, wa_id, phone, name FROM patients WHERE id = ${id} LIMIT 1
+      SELECT id, wa_id, phone, name FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
     `;
 
     if (!patientRows || patientRows.length === 0) {
@@ -71,7 +74,7 @@ export async function POST(req, { params }) {
       detail: message.trim().slice(0, 60),
       patientId: id,
     });
-    invalidateCache(`patient_messages:${id}:`);
+    invalidateCache(`patient_messages:${tenant.clinicId}:${id}:`);
 
     // Activate manual mode on patient's session so bot doesn't auto-reply
     try {

@@ -6,7 +6,10 @@ import { recordVisitCompleted, recordPaymentReceived } from './timelineService';
 import { ACTOR_TYPES } from '@/lib/timelineEvents';
 import { notifyActivity } from '@/lib/messageEvents';
 
+import { DEFAULT_CLINIC_ID } from '@/lib/tenant';
+
 export async function createWalkIn(sql, body) {
+  const clinicId = body.clinicId || DEFAULT_CLINIC_ID;
   const {
     patient_id,
     patient_name, patient_phone, patient_age, patient_sex, patient_location,
@@ -48,7 +51,7 @@ export async function createWalkIn(sql, body) {
       resolvedPhone = patient.wa_id.replace(/\D/g, '');
     }
   } else if (normalizedPhone) {
-    const existing = await findPatientByPhone(normalizedPhone);
+    const existing = await findPatientByPhone(normalizedPhone, clinicId);
     if (existing) {
       patientId = existing.id;
       resolvedPhone = existing.wa_id?.replace(/\D/g, '') || normalizedPhone;
@@ -61,6 +64,7 @@ export async function createWalkIn(sql, body) {
       }
     } else {
       const created = await createPatient({
+        clinicId,
         name: patient_name,
         age: patient_age,
         sex: normalizedSex,
@@ -85,7 +89,7 @@ export async function createWalkIn(sql, body) {
   await sql.begin(async (tx) => {
     const [appt] = await tx`
       INSERT INTO appointments (
-        logical_id, version, wa_id, patient_name, patient_phone, patient_id,
+        clinic_id, logical_id, version, wa_id, patient_name, patient_phone, patient_id,
         date, time, treatment, treatments, status,
         consultation_fee, treatment_charges, medicine_charges,
         treatment_fees,
@@ -95,7 +99,7 @@ export async function createWalkIn(sql, body) {
         payment_status, payment_method, paid_at, paid_amount,
         chief_complaint, general_examination, extra_oral_examination
       ) VALUES (
-        gen_random_uuid(), 1, ${resolvedPhone}, ${patient_name}, ${resolvedPhone}, ${patientId},
+        ${clinicId}, gen_random_uuid(), 1, ${resolvedPhone || `w-${Date.now()}`}, ${patient_name}, ${resolvedPhone}, ${patientId},
         ${date || today}, ${time || null}, ${treatment || 'Walk-in'}, ${treatments || []}, 'completed',
         ${consFee}, ${treatFee}, ${medFee},
         ${treatmentFees || {}},
@@ -149,6 +153,7 @@ export async function createWalkIn(sql, body) {
   if (procedureCodeId && appointment.patient_id) {
     try {
       await createPlanWithSteps({
+        clinicId,
         patientId: appointment.patient_id,
         procedureCodeId,
         toothNumber,

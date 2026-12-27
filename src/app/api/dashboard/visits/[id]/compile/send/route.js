@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant, getClinicById } from '@/lib/tenant';
 import { getR2SignedUrl } from '@/lib/r2';
 import { compileVisitDocument } from '@/lib/compileDocument';
 import { sendDocument } from '@/lib/whatsapp';
@@ -24,25 +25,27 @@ export async function POST(req, { params }) {
   try {
     const { id } = await params;
     const body = await req.json().catch(() => ({}));
-    const caption = body.caption || 'Your visit summary from Shri Balaji Dental Clinic';
 
     await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const clinic = await getClinicById(tenant.clinicId);
+    const caption = body.caption || `Your visit summary from ${clinic?.name || 'our dental clinic'}`;
     const sql = getSql();
 
     // Force recompile: clear cached key so we regenerate
     if (body.refresh === true) {
       await sql`
         UPDATE appointments SET compiled_document_key = NULL, updated_at = NOW()
-        WHERE id = ${id}
+        WHERE id = ${id} AND clinic_id = ${tenant.clinicId}
       `;
       logger.info('COMPILE_SEND_FORCE_REFRESH', { appointmentId: id });
     }
 
-    // Fetch patient phone number
+    // Fetch patient phone number (scoped to clinic)
     const rows = await sql`
       SELECT a.patient_phone, a.patient_name, a.compiled_document_key
       FROM appointments a
-      WHERE a.id = ${id}
+      WHERE a.id = ${id} AND a.clinic_id = ${tenant.clinicId}
       LIMIT 1
     `;
 

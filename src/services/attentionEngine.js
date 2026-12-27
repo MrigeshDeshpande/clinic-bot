@@ -7,7 +7,7 @@ import { recordAttentionAcknowledged, recordAttentionResolved, recordAttentionRe
  * Patients whose followup_date has passed AND who haven't returned since.
  * ! followup_date column may not exist yet — returns [] if error.
  */
-export async function getOverdueFollowups(sql, limit = 20) {
+export async function getOverdueFollowups(sql, limit = 20, clinicId = null) {
   try {
     return await sql`
       WITH last_visit AS (
@@ -27,6 +27,7 @@ export async function getOverdueFollowups(sql, limit = 20) {
           AND a.follow_up_date < CURRENT_DATE
           AND a.follow_up_status = 'pending'
           AND a.patient_id IS NOT NULL
+          AND (${clinicId}::uuid IS NULL OR a.clinic_id = ${clinicId})
         ORDER BY a.patient_id, a.created_at DESC
       )
       SELECT *,
@@ -50,7 +51,7 @@ export async function getOverdueFollowups(sql, limit = 20) {
 /**
  * Get active treatment plans with no activity for 7+ days.
  */
-export async function getIncompleteTreatments(sql, limit = 20) {
+export async function getIncompleteTreatments(sql, limit = 20, clinicId = null) {
   try {
     return await sql`
       SELECT
@@ -77,6 +78,7 @@ export async function getIncompleteTreatments(sql, limit = 20) {
       WHERE tp.status = 'active'
         AND tp.last_activity_at < CURRENT_DATE - INTERVAL '7 days'
         AND tp.attention_status IS DISTINCT FROM 'resolved'
+        AND (${clinicId}::uuid IS NULL OR tp.clinic_id = ${clinicId})
       ORDER BY
         CASE tp.attention_status WHEN 'new' THEN 0 ELSE 1 END,
         tp.last_activity_at ASC
@@ -91,7 +93,7 @@ export async function getIncompleteTreatments(sql, limit = 20) {
 /**
  * Get patients with outstanding balance on completed visits.
  */
-export async function getPendingPayments(sql, limit = 20) {
+export async function getPendingPayments(sql, limit = 20, clinicId = null) {
   try {
     return await sql`
       SELECT
@@ -111,6 +113,7 @@ export async function getPendingPayments(sql, limit = 20) {
       JOIN patients p ON p.id = a.patient_id
       WHERE a.status = 'completed'
         AND a.patient_id IS NOT NULL
+        AND (${clinicId}::uuid IS NULL OR a.clinic_id = ${clinicId})
         AND (
           COALESCE(a.consultation_fee, 0)
           + COALESCE(a.treatment_charges, 0)
@@ -178,11 +181,11 @@ function filterUnique(arr, key) {
  * Run all 3 attention queries in parallel and return a summary.
  * Each query is independent; one failure returns [] for that category.
  */
-export async function getAttentionSummary(sql) {
+export async function getAttentionSummary(sql, clinicId = null) {
   const [overdue_followups, incomplete_treatments, pending_payments] = await Promise.all([
-    getOverdueFollowups(sql),
-    getIncompleteTreatments(sql),
-    getPendingPayments(sql),
+    getOverdueFollowups(sql, 20, clinicId),
+    getIncompleteTreatments(sql, 20, clinicId),
+    getPendingPayments(sql, 20, clinicId),
   ]);
 
   return {

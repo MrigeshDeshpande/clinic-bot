@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { createFamilyMember, normalizePhone } from '@/db/repositories/patientRepository';
 import { getInverseRelationship, normalizeRelationshipType } from '@/lib/familyUtils';
 import { logger } from '@/lib/logger';
@@ -11,6 +12,7 @@ export async function GET(req) {
   try {
     await runMigrations();
     const sql = getSql();
+    const tenant = await getRequestTenant(req);
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get('q') || '').trim();
     const showAll = searchParams.get('all') === '1';
@@ -23,7 +25,8 @@ export async function GET(req) {
       const phoneRows = await sql`
         SELECT DISTINCT phone
         FROM patients
-        WHERE phone IS NOT NULL AND phone <> ''
+        WHERE clinic_id = ${tenant.clinicId}
+          AND phone IS NOT NULL AND phone <> ''
           AND (name ILIKE ${term} OR phone ILIKE ${phoneTerm})
         LIMIT 50
       `;
@@ -41,7 +44,7 @@ export async function GET(req) {
           COUNT(*)::int AS member_count,
           MAX(p.updated_at) AS last_activity
         FROM patients p
-        WHERE p.phone = ANY(${matchedPhones})
+        WHERE p.clinic_id = ${tenant.clinicId} AND p.phone = ANY(${matchedPhones})
         GROUP BY p.phone
         ORDER BY COUNT(*) DESC, MAX(p.updated_at) DESC NULLS LAST
         LIMIT 50
@@ -53,7 +56,7 @@ export async function GET(req) {
           COUNT(*)::int AS member_count,
           MAX(p.updated_at) AS last_activity
         FROM patients p
-        WHERE p.phone IS NOT NULL AND p.phone <> ''
+        WHERE p.clinic_id = ${tenant.clinicId} AND p.phone IS NOT NULL AND p.phone <> ''
         GROUP BY p.phone
         ORDER BY COUNT(*) DESC, MAX(p.updated_at) DESC NULLS LAST
         LIMIT 60
@@ -65,7 +68,7 @@ export async function GET(req) {
           COUNT(*)::int AS member_count,
           MAX(p.updated_at) AS last_activity
         FROM patients p
-        WHERE p.phone IS NOT NULL AND p.phone <> ''
+        WHERE p.clinic_id = ${tenant.clinicId} AND p.phone IS NOT NULL AND p.phone <> ''
         GROUP BY p.phone
         HAVING COUNT(*) > 1
         ORDER BY COUNT(*) DESC, MAX(p.updated_at) DESC NULLS LAST

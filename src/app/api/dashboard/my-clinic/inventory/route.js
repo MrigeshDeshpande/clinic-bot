@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { ensureMyClinicTables } from '@/lib/myClinicDb';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
-import { requireCsrf, checkRateLimit, checkBodySize, jsonError, sanitizeResponse } from '@/lib/apiAuth';
+import { requireCsrf, checkRateLimit, checkBodySize, requirePermission, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 
 export async function POST(req) {
   const csrfErr = requireCsrf(req);
@@ -11,6 +12,9 @@ export async function POST(req) {
   const sizeErr = checkBodySize(req);
   if (sizeErr) return sizeErr;
   try {
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'my_clinic');
+    if (roleErr) return roleErr;
     const sql = await ensureMyClinicTables();
     const body = await req.json();
     const { name, category, quantity, unit, min_stock, unit_cost, supplier } = body;
@@ -20,8 +24,9 @@ export async function POST(req) {
     }
 
     const [item] = await sql`
-      INSERT INTO clinic_inventory (name, category, quantity, unit, min_stock, unit_cost, supplier)
+      INSERT INTO clinic_inventory (clinic_id, name, category, quantity, unit, min_stock, unit_cost, supplier)
       VALUES (
+        ${tenant.clinicId},
         ${name.trim()},
         ${category.trim()},
         ${Math.max(0, parseInt(quantity || 0, 10) || 0)},
@@ -48,6 +53,9 @@ export async function PATCH(req) {
   const sizeErr = checkBodySize(req);
   if (sizeErr) return sizeErr;
   try {
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'my_clinic');
+    if (roleErr) return roleErr;
     const sql = await ensureMyClinicTables();
     const body = await req.json();
     const { id, delta, quantity, min_stock, unit_cost } = body;
@@ -61,7 +69,7 @@ export async function PATCH(req) {
         UPDATE clinic_inventory
         SET quantity = GREATEST(0, quantity + ${d}),
             updated_at = NOW()
-        WHERE id = ${id}
+        WHERE id = ${id} AND clinic_id = ${tenant.clinicId}
         RETURNING *
       `;
       item = rows[0];
@@ -72,7 +80,7 @@ export async function PATCH(req) {
             min_stock = COALESCE(${min_stock !== undefined ? Math.max(0, parseInt(min_stock, 10) || 0) : null}, min_stock),
             unit_cost = COALESCE(${unit_cost !== undefined ? Math.max(0, Number(unit_cost) || 0) : null}, unit_cost),
             updated_at = NOW()
-        WHERE id = ${id}
+        WHERE id = ${id} AND clinic_id = ${tenant.clinicId}
         RETURNING *
       `;
       item = rows[0];

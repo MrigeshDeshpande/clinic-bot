@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
 
@@ -21,6 +22,8 @@ export async function POST(req) {
       return NextResponse.json({ error: 'action must be complete_all or cancel_all' }, { status: 400 });
     }
 
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const newStatus = action === 'complete_all' ? 'completed' : 'cancelled';
 
@@ -28,7 +31,8 @@ export async function POST(req) {
       UPDATE appointments
       SET status = ${newStatus},
           updated_at = NOW()
-      WHERE date = ${date}::date
+      WHERE clinic_id = ${tenant.clinicId}
+        AND date = ${date}::date
         AND status = 'confirmed'
       RETURNING id, patient_name
     `;

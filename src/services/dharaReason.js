@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 
-export async function getReason(sql, patientId, { planId } = {}) {
+export async function getReason(sql, patientId, { planId, clinicId = null } = {}) {
   if (!patientId) {
     throw Object.assign(new Error('patientId is required'), { status: 400 });
   }
@@ -27,7 +27,7 @@ export async function getReason(sql, patientId, { planId } = {}) {
     }
 
     const [patientRows, planRows, visitRows, timelineRows, recentTxRows] = await Promise.all([
-      sql`SELECT id, name FROM patients WHERE id = ${patientId} LIMIT 1`.catch(() => []),
+      sql`SELECT id, name FROM patients WHERE id = ${patientId} AND (${clinicId}::uuid IS NULL OR clinic_id = ${clinicId}) LIMIT 1`.catch(() => []),
       plansPromise,
       sql`
         SELECT a.id, a.created_at, a.follow_up_status, a.follow_up_date, a.follow_up_reason,

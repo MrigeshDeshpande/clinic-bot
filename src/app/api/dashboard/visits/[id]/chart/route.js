@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { getR2SignedUrl } from '@/lib/r2';
 import { generateDentalChart } from '@/lib/prescription';
 import { logger } from '@/lib/logger';
-import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
+import { requireCsrf, checkRateLimit, requirePermission, jsonError } from '@/lib/apiAuth';
 
 function parseToothDiagnoses(raw) {
   if (Array.isArray(raw)) return raw;
@@ -17,6 +18,10 @@ export async function POST(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'visit');
+    if (roleErr) return roleErr;
     const sql = getSql();
     const { id } = await params;
 
@@ -26,7 +31,7 @@ export async function POST(req, { params }) {
              p.name AS p_name, p.age AS p_age, p.sex AS p_sex
       FROM appointments a
       LEFT JOIN patients p ON p.id = a.patient_id
-      WHERE a.id = ${id}
+      WHERE a.id = ${id} AND a.clinic_id = ${tenant.clinicId}
       LIMIT 1
     `;
 
@@ -52,7 +57,7 @@ export async function POST(req, { params }) {
       date: a.date,
     };
 
-    const result = await generateDentalChart({ patient, visit, appointment });
+    const result = await generateDentalChart({ patient, visit, appointment, clinicId: tenant.clinicId });
 
     if (!result || !result.key) {
       return NextResponse.json({ error: 'Failed to generate chart' }, { status: 500 });

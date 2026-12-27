@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { CLINIC } from '@/config/clinic';
 import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
@@ -9,10 +10,12 @@ export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const { searchParams } = new URL(req.url);
     const year = parseInt(searchParams.get('year'), 10);
     const month = parseInt(searchParams.get('month'), 10);
-    const cacheKey = `calendar:${year}-${month}`;
+    const cacheKey = `calendar:${tenant.clinicId}:${year}-${month}`;
     const cached = getCached(cacheKey);
     if (cached) return NextResponse.json(cached);
 
@@ -32,7 +35,8 @@ export async function GET(req) {
       sql`
         SELECT date::text, time, patient_name
         FROM appointments
-        WHERE date >= ${startDate}::date AND date < ${endDate}::date
+        WHERE clinic_id = ${tenant.clinicId}
+          AND date >= ${startDate}::date AND date < ${endDate}::date
           AND status IN ('confirmed', 'completed')
         ORDER BY date, time
       `,
@@ -40,7 +44,8 @@ export async function GET(req) {
       sql`
         SELECT date::text, reason
         FROM blocked_dates
-        WHERE date >= ${startDate}::date AND date < ${endDate}::date
+        WHERE clinic_id = ${tenant.clinicId}
+          AND date >= ${startDate}::date AND date < ${endDate}::date
         ORDER BY date
       `,
     ]);

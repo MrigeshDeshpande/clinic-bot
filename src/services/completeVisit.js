@@ -145,15 +145,21 @@ export async function completeVisit(sql, body) {
   }
 
   setClauses.push('prescription_key = NULL', 'compiled_document_key = NULL', 'updated_at = NOW()');
+  const apptIndex = p;
   params.push(appointmentId);
+  let clinicClause = '';
+  if (body.clinicId) {
+    params.push(body.clinicId);
+    clinicClause = ` AND clinic_id = $${params.length}`;
+  }
 
   const isCompletion = mode === VISIT_MODES.COMPLETE_APPOINTMENT;
   const isEdit = mode === VISIT_MODES.EDIT_COMPLETED_VISIT;
   const whereClause = isCompletion
-    ? `WHERE id = $${p} AND status = 'confirmed'`
+    ? `WHERE id = $${apptIndex} AND status = 'confirmed'${clinicClause}`
     : isEdit
-      ? `WHERE id = $${p} AND status NOT IN ('cancelled', 'no_show', 'superseded')`
-      : `WHERE id = $${p} AND status NOT IN ('cancelled', 'no_show', 'superseded')`;
+      ? `WHERE id = $${apptIndex} AND status NOT IN ('cancelled', 'no_show', 'superseded')${clinicClause}`
+      : `WHERE id = $${apptIndex} AND status NOT IN ('cancelled', 'no_show', 'superseded')${clinicClause}`;
 
   let appointment;
 
@@ -164,8 +170,8 @@ export async function completeVisit(sql, body) {
       const paidAmt = parseInt(paidAmount, 10) || 0;
       const paymentMethodParam = paymentMethod || null;
 
-      const amtIndex = p + 1;
-      const methodIndex = p + 2;
+      const amtIndex = params.length + 1;
+      const methodIndex = params.length + 2;
       params.push(paidAmt, paymentMethodParam);
 
       const combinedQuery = `
@@ -182,7 +188,7 @@ export async function completeVisit(sql, body) {
         ),
         net AS (
           SELECT COALESCE(SUM(CASE WHEN direction = 'credit' THEN amount ELSE -amount END), 0) AS amount
-          FROM payments WHERE appointment_id = $${p}
+          FROM payments WHERE appointment_id = $${apptIndex}
         ),
         sync AS (
           UPDATE appointments a SET
@@ -194,7 +200,7 @@ export async function completeVisit(sql, body) {
             paid_at = CASE WHEN net.amount > 0 THEN COALESCE(a.paid_at, NOW()) ELSE NULL END,
             payment_method = $${methodIndex}
           FROM net
-          WHERE a.id = $${p}
+          WHERE a.id = $${apptIndex}
           RETURNING a.id
         )
         SELECT (SELECT row_to_json(inserted.*) FROM inserted) AS payment, (SELECT row_to_json(upd.*) FROM upd) AS upd

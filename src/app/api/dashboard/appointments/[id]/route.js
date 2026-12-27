@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { cancelAppointment } from '@/services/cancelAppointment';
@@ -13,6 +14,8 @@ export async function PATCH(req, { params }) {
   if (sizeErr) return sizeErr;
 
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
@@ -20,7 +23,7 @@ export async function PATCH(req, { params }) {
     // Delegate cancellation to the domain service
     if (body.status === 'cancelled') {
       const { cancellation_reason } = body;
-      const result = await cancelAppointment(sql, id, cancellation_reason);
+      const result = await cancelAppointment(sql, id, cancellation_reason, tenant.clinicId);
       return NextResponse.json({ appointment: sanitizeResponse(result) });
     }
 
@@ -41,7 +44,7 @@ export async function PATCH(req, { params }) {
 
     if (body.status !== undefined && body.status !== 'cancelled') {
       const [current] = await sql`
-        SELECT status FROM appointments WHERE id = ${id}
+        SELECT status FROM appointments WHERE id = ${id} AND clinic_id = ${tenant.clinicId}
       `;
       if (!current) {
         return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
@@ -77,12 +80,15 @@ export async function PATCH(req, { params }) {
     }
 
     setClauses.push('prescription_key = NULL', 'compiled_document_key = NULL', 'updated_at = NOW()');
-    values.push(id);
+    values.push(id, tenant.clinicId);
 
-    await sql.unsafe(
-      `UPDATE appointments SET ${setClauses.join(', ')} WHERE id = $${idx}`,
+    const updRes = await sql.unsafe(
+      `UPDATE appointments SET ${setClauses.join(', ')} WHERE id = $${idx} AND clinic_id = $${idx + 1}`,
       values
     );
+    if (updRes.count === 0) {
+      return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
+    }
 
     const [updated] = await sql`
       SELECT id, logical_id, wa_id, patient_name, patient_phone, patient_id,

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError } from '@/lib/apiAuth';
 
@@ -11,6 +12,8 @@ export async function PATCH(req, { params }) {
   const sizeErr = checkBodySize(req);
   if (sizeErr) return sizeErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
@@ -74,10 +77,10 @@ export async function PATCH(req, { params }) {
     }
 
     setClauses.push('updated_at = NOW()');
-    queryParams.push(id);
+    queryParams.push(id, tenant.clinicId);
 
     const rows = await sql.unsafe(
-      `UPDATE patients SET ${setClauses.join(', ')} WHERE id = $${p} RETURNING id, allergies, chronic_conditions, blood_group, bp, weight, medications, habits, address, occupation, dental_history, family_history`,
+      `UPDATE patients SET ${setClauses.join(', ')} WHERE id = $${p} AND clinic_id = $${p + 1} RETURNING id, allergies, chronic_conditions, blood_group, bp, weight, medications, habits, address, occupation, dental_history, family_history`,
       queryParams
     );
 

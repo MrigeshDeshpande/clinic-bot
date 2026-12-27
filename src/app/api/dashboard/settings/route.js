@@ -1,10 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
-import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
+import { requireCsrf, checkRateLimit, requireRole, jsonError } from '@/lib/apiAuth';
 
 const DISALLOWED_KEYS = new Set(['database', 'password', 'secret', 'key']);
-let ensured = false;
 
 const DEFAULTS = {
   clinic: { subtitle: 'Advanced Dental Care & Implant Center', email: 'shribalajiadc@gmail.com', instagram: 'shribalaji_adc', timing_mon_sat: '10:00 AM \u2013 8:00 PM', timing_sun: '10:00 AM \u2013 2:00 PM' },
@@ -148,30 +148,25 @@ const DEFAULTS = {
   },
 };
 
-async function ensureTable() {
-  if (ensured) return;
-  ensured = true;
-  const sql = getSql();
-  await sql`
-    CREATE TABLE IF NOT EXISTS settings (
-      key         TEXT PRIMARY KEY,
-      value       JSONB NOT NULL DEFAULT '{}',
-      updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `;
+async function ensureClinicDefaults(sql, clinicId) {
   for (const [key, value] of Object.entries(DEFAULTS)) {
     await sql`
-      INSERT INTO settings (key, value) VALUES (${key}, ${JSON.stringify(value)})
-      ON CONFLICT (key) DO NOTHING;
+      INSERT INTO settings (clinic_id, key, value) VALUES (${clinicId}, ${key}, ${JSON.stringify(value)})
+      ON CONFLICT (clinic_id, key) DO NOTHING
     `;
   }
 }
 
-export async function GET() {
+export async function GET(req) {
   try {
-    await ensureTable();
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
-    const rows = await sql`SELECT key, value FROM settings`;
+    let rows = await sql`SELECT key, value FROM settings WHERE clinic_id = ${tenant.clinicId}`;
+    if (rows.length === 0) {
+      await ensureClinicDefaults(sql, tenant.clinicId);
+      rows = await sql`SELECT key, value FROM settings WHERE clinic_id = ${tenant.clinicId}`;
+    }
     const settings = {};
     for (const row of rows) {
       settings[row.key] = row.value;
@@ -189,7 +184,10 @@ export async function PUT(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
-    await ensureTable();
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const roleErr = requireRole(tenant, ['admin']);
+    if (roleErr) return roleErr;
     const sql = getSql();
     const body = await req.json();
     const { key, value } = body;
@@ -200,19 +198,19 @@ export async function PUT(req) {
       return NextResponse.json({ error: 'Invalid key' }, { status: 400 });
     }
     await sql`
-      INSERT INTO settings (key, value, updated_at)
-      VALUES (${key}, ${JSON.stringify(value)}, NOW())
-      ON CONFLICT (key)
+      INSERT INTO settings (clinic_id, key, value, updated_at)
+      VALUES (${tenant.clinicId}, ${key}, ${JSON.stringify(value)}, NOW())
+      ON CONFLICT (clinic_id, key)
       DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()
     `;
 
-    // Invalidate all cached prescriptions when clinic/doctor/prescription settings change
+    // Invalidate cached prescriptions for this clinic when clinic/doctor/prescription settings change
     if (['clinic', 'doctor', 'prescription'].includes(key)) {
-      await sql`UPDATE appointments SET prescription_key = NULL, compiled_document_key = NULL WHERE prescription_key IS NOT NULL`;
-      logger.info('PRESCRIPTION_CACHE_INVALIDATED', { reason: `settings:${key}` });
+      await sql`UPDATE appointments SET prescription_key = NULL, compiled_document_key = NULL WHERE clinic_id = ${tenant.clinicId} AND prescription_key IS NOT NULL`;
+      logger.info('PRESCRIPTION_CACHE_INVALIDATED', { reason: `settings:${key}`, clinicId: tenant.clinicId });
     }
 
-    logger.info('SETTINGS_UPDATED', { key });
+    logger.info('SETTINGS_UPDATED', { key, clinicId: tenant.clinicId });
     return NextResponse.json({ ok: true });
   } catch (error) {
     logger.error('SETTINGS_PUT_ERROR', { error: error.message });

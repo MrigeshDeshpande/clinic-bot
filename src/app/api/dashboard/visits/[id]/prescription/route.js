@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { getR2SignedUrl } from '@/lib/r2';
 import { generatePrescription } from '@/lib/prescription';
 import { logger } from '@/lib/logger';
-import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
+import { requireCsrf, checkRateLimit, requirePermission, jsonError } from '@/lib/apiAuth';
 
 export async function POST(req, { params }) {
   const csrfErr = requireCsrf(req);
@@ -11,10 +12,14 @@ export async function POST(req, { params }) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'visit');
+    if (roleErr) return roleErr;
     const sql = getSql();
     const { id } = await params;
 
-    // Fetch appointment with patient data
+    // Fetch appointment with patient data (scoped to clinic)
     const rows = await sql`
       SELECT a.id, a.logical_id, a.wa_id, a.patient_name, a.patient_phone,
              a.patient_id, a.date, a.treatment, a.treatments,
@@ -26,7 +31,7 @@ export async function POST(req, { params }) {
              p.name AS p_name, p.age AS p_age, p.sex AS p_sex
       FROM appointments a
       LEFT JOIN patients p ON p.id = a.patient_id
-      WHERE a.id = ${id}
+      WHERE a.id = ${id} AND a.clinic_id = ${tenant.clinicId}
       LIMIT 1
     `;
 
@@ -77,7 +82,7 @@ export async function POST(req, { params }) {
       treatments: Array.isArray(a.treatments) ? a.treatments : [],
     };
 
-    const result = await generatePrescription({ patient, visit, appointment });
+    const result = await generatePrescription({ patient, visit, appointment, clinicId: tenant.clinicId });
 
     if (!result || !result.key) {
       return NextResponse.json({ error: 'Failed to generate prescription' }, { status: 500 });

@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getClinicDateStr, getClinicMinutes } from '@/lib/clinicTime';
 import { CLINIC } from '@/config/clinic';
-import { normalizePhone } from '@/db/repositories/patientRepository';
+import { normalizePhone, findPatientByPhone } from '@/db/repositories/patientRepository';
 
 export async function POST(req) {
   const csrfErr = requireCsrf(req);
@@ -15,6 +16,7 @@ export async function POST(req) {
   if (sizeErr) return sizeErr;
   try {
     await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const body = await req.json();
     let { patientId: bodyPatientId, patientName, patientPhone, patientAge, patientSex, date, time, treatment, location } = body;
@@ -39,14 +41,14 @@ export async function POST(req) {
     let patientId = null;
     if (bodyPatientId) {
       patientId = bodyPatientId;
-      const pat = await sql`SELECT wa_id FROM patients WHERE id = ${bodyPatientId} LIMIT 1`;
+      const pat = await sql`SELECT wa_id FROM patients WHERE id = ${bodyPatientId} AND clinic_id = ${tenant.clinicId} LIMIT 1`;
       if (pat.length > 0 && pat[0].wa_id) {
         resolvedPhone = pat[0].wa_id.replace(/\D/g, '');
       }
     } else if (patientPhone) {
       const normalizedLookup = normalizePhone(patientPhone);
       const existing = normalizedLookup
-        ? await sql`SELECT id, wa_id FROM patients WHERE phone = ${normalizedLookup} LIMIT 1`
+        ? await sql`SELECT id, wa_id FROM patients WHERE phone = ${normalizedLookup} AND clinic_id = ${tenant.clinicId} LIMIT 1`
         : [];
       if (existing && existing.length > 0) {
         patientId = existing[0].id;
@@ -61,12 +63,12 @@ export async function POST(req) {
             await sql`UPDATE patients SET ${sql(updates)} WHERE id = ${patientId}`;
           }
           // Invalidate cached prescriptions for this patient
-          await sql`UPDATE appointments SET prescription_key = NULL, compiled_document_key = NULL, updated_at = NOW() WHERE patient_id = ${patientId} AND prescription_key IS NOT NULL`;
+          await sql`UPDATE appointments SET prescription_key = NULL, compiled_document_key = NULL, updated_at = NOW() WHERE patient_id = ${patientId} AND clinic_id = ${tenant.clinicId} AND prescription_key IS NOT NULL`;
         }
       } else {
         const ageVal = patientAge ? parseInt(patientAge, 10) : null;
         const normalizedNewPhone = normalizePhone(patientPhone);
-        const existingByPhone = await findPatientByPhone(normalizedNewPhone);
+        const existingByPhone = await findPatientByPhone(normalizedNewPhone, tenant.clinicId);
         if (existingByPhone) {
           await sql`
             UPDATE patients SET name = COALESCE(NULLIF(${patientName}, ''), name), updated_at = NOW()
@@ -74,10 +76,10 @@ export async function POST(req) {
           `;
           patientId = existingByPhone.id;
         } else {
-          const cols = ['name', 'phone', 'wa_id'];
-          const vals = [patientName, normalizedNewPhone, patientPhone];
-          const placeholders = ['$1', '$2', '$3'];
-          let idx = 4;
+          const cols = ['clinic_id', 'name', 'phone', 'wa_id'];
+          const vals = [tenant.clinicId, patientName, normalizedNewPhone, patientPhone];
+          const placeholders = ['$1', '$2', '$3', '$4'];
+          let idx = 5;
           if (ageVal) { cols.push('age'); vals.push(ageVal); placeholders.push(`$${idx++}`); }
           if (patientSex) { cols.push('sex'); vals.push(patientSex); placeholders.push(`$${idx++}`); }
           const created = await sql.unsafe(
@@ -95,11 +97,11 @@ export async function POST(req) {
     const treatmentsArr = treatment ? [treatment] : [];
 
     const rows = await sql`
-      INSERT INTO appointments (logical_id, version, wa_id, patient_name, patient_phone, patient_id, date, time, treatment, treatments, status, location)
-      SELECT gen_random_uuid(), 1, ${resolvedPhone || `w-${Date.now()}`}, ${patientName}, ${resolvedPhone || null}, ${patientId}, ${date}::date, ${time}, ${treatment || null}, ${JSON.stringify(treatmentsArr)}, 'confirmed', ${location || ''}
+      INSERT INTO appointments (clinic_id, logical_id, version, wa_id, patient_name, patient_phone, patient_id, date, time, treatment, treatments, status, location)
+      SELECT ${tenant.clinicId}, gen_random_uuid(), 1, ${resolvedPhone || `w-${Date.now()}`}, ${patientName}, ${resolvedPhone || null}, ${patientId}, ${date}::date, ${time}, ${treatment || null}, ${JSON.stringify(treatmentsArr)}, 'confirmed', ${location || ''}
       WHERE NOT EXISTS (
         SELECT 1 FROM appointments
-        WHERE date = ${date}::date AND time = ${time} AND status = 'confirmed'
+        WHERE clinic_id = ${tenant.clinicId} AND date = ${date}::date AND time = ${time} AND status = 'confirmed'
       )
       RETURNING *
     `;
@@ -120,6 +122,8 @@ export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
 
     const { searchParams } = new URL(req.url);
@@ -147,7 +151,8 @@ export async function GET(req) {
                a.chit_media, a.prescription_key, a.created_at, a.updated_at
         FROM appointments a
         LEFT JOIN patients p ON p.id = a.patient_id
-        WHERE a.date >= ${dateFrom}::date AND a.date <= ${dateTo}::date
+        WHERE a.clinic_id = ${tenant.clinicId}
+          AND a.date >= ${dateFrom}::date AND a.date <= ${dateTo}::date
           AND a.status IN ('confirmed', 'completed', 'no_show')
         ORDER BY a.date ASC, a.time ASC
       `;
@@ -170,7 +175,7 @@ export async function GET(req) {
                a.payment_status, a.payment_method, a.transaction_id, a.paid_amount
         FROM appointments a
         LEFT JOIN patients p ON p.id = a.patient_id
-        WHERE a.id = ${id}
+        WHERE a.id = ${id} AND a.clinic_id = ${tenant.clinicId}
         LIMIT 1
       `;
       if (!rows || rows.length === 0) {
@@ -201,7 +206,8 @@ export async function GET(req) {
                      a.chit_media, a.prescription_key, a.created_at, a.updated_at
               FROM appointments a
               LEFT JOIN patients p ON p.id = a.patient_id
-              WHERE a.date >= CURRENT_DATE
+              WHERE a.clinic_id = ${tenant.clinicId}
+                AND a.date >= CURRENT_DATE
                 AND a.status IN ('confirmed', 'completed', 'no_show')
               ORDER BY a.date ASC, a.time ASC
             `,
@@ -214,7 +220,8 @@ export async function GET(req) {
                 COUNT(*) FILTER (WHERE a.status = 'no_show') AS no_show,
                 COUNT(*) FILTER (WHERE a.status = 'cancelled') AS cancelled
               FROM appointments a
-              WHERE a.date >= CURRENT_DATE
+              WHERE a.clinic_id = ${tenant.clinicId}
+                AND a.date >= CURRENT_DATE
                 AND a.status IN ('confirmed', 'completed', 'no_show', 'cancelled')
             `,
           ]
@@ -235,7 +242,8 @@ export async function GET(req) {
                      a.chit_media, a.prescription_key, a.created_at, a.updated_at
               FROM appointments a
               LEFT JOIN patients p ON p.id = a.patient_id
-              WHERE a.date = ${targetDate}
+              WHERE a.clinic_id = ${tenant.clinicId}
+                AND a.date = ${targetDate}
                 AND a.status IN ('confirmed', 'completed', 'no_show')
               ORDER BY a.time ASC
             `,
@@ -248,7 +256,8 @@ export async function GET(req) {
                 COUNT(*) FILTER (WHERE a.status = 'no_show') AS no_show,
                 COUNT(*) FILTER (WHERE a.status = 'cancelled') AS cancelled
               FROM appointments a
-              WHERE a.date = ${targetDate}
+              WHERE a.clinic_id = ${tenant.clinicId}
+                AND a.date = ${targetDate}
                 AND a.status IN ('confirmed', 'completed', 'no_show', 'cancelled')
             `,
           ]

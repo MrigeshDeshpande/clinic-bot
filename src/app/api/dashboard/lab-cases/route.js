@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 
@@ -11,6 +12,7 @@ export async function GET(req) {
   try {
     await runMigrations();
     const sql = getSql();
+    const tenant = await getRequestTenant(req);
     const { searchParams } = new URL(req.url);
     const status = searchParams.get('status') || 'all';
     const q = (searchParams.get('q') || '').trim().toLowerCase();
@@ -26,6 +28,7 @@ export async function GET(req) {
             AND a.date >= CURRENT_DATE
         ) AS next_appointment_date
       FROM lab_cases lc
+      WHERE lc.clinic_id = ${tenant.clinicId}
       ORDER BY
         CASE lc.status
           WHEN 'sent' THEN 1
@@ -87,6 +90,7 @@ export async function POST(req) {
   try {
     await runMigrations();
     const sql = getSql();
+    const tenant = await getRequestTenant(req);
     const body = await req.json();
     const {
       patientId,
@@ -111,11 +115,12 @@ export async function POST(req) {
 
     const rows = await sql`
       INSERT INTO lab_cases (
-        patient_id, patient_name, patient_phone, appointment_id,
+        clinic_id, patient_id, patient_name, patient_phone, appointment_id,
         tooth_number, case_type, lab_name, shade,
         status, due_date, cost, notes
       )
       VALUES (
+        ${tenant.clinicId},
         ${patientId || null},
         ${patientName.trim()},
         ${patientPhone || null},
@@ -145,6 +150,7 @@ export async function PATCH(req) {
   try {
     await runMigrations();
     const sql = getSql();
+    const tenant = await getRequestTenant(req);
     const body = await req.json();
     const { id, status, labName, shade, dueDate, cost, notes } = body;
 

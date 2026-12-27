@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { createFamilyMember, normalizePhone } from '@/db/repositories/patientRepository';
 import { getInverseRelationship, normalizeRelationshipType } from '@/lib/familyUtils';
 import { logger } from '@/lib/logger';
@@ -10,12 +11,16 @@ export async function GET(req, { params }) {
   if (rateErr) return rateErr;
   try {
     await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
 
     const currentRows = await sql`
-      SELECT id, phone FROM patients WHERE id = ${id} LIMIT 1
+      SELECT id, phone FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
     `;
+    if (currentRows.length === 0) {
+      return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
+    }
     const cleanPhone = currentRows[0]?.phone ? normalizePhone(currentRows[0].phone) : null;
 
     const relationships = await sql`
@@ -31,18 +36,18 @@ export async function GET(req, { params }) {
         FALSE AS shared_phone_only
       FROM patient_relationships pr
       JOIN patients p ON p.id = pr.related_patient_id
-      WHERE pr.patient_id = ${id}
+      WHERE pr.patient_id = ${id} AND p.clinic_id = ${tenant.clinicId}
       ORDER BY pr.created_at ASC
     `;
 
-    // Also include any other patients sharing the exact same phone number
+    // Also include any other patients sharing the exact same phone number in this clinic
     let sharedPhoneMembers = [];
     if (cleanPhone) {
       const linkedIds = new Set(relationships.map(r => r.id));
       const samePhone = await sql`
         SELECT id, name, age, sex, phone, created_at
         FROM patients
-        WHERE phone = ${cleanPhone} AND id <> ${id}
+        WHERE clinic_id = ${tenant.clinicId} AND phone = ${cleanPhone} AND id <> ${id}
         ORDER BY created_at ASC
       `;
       sharedPhoneMembers = samePhone
@@ -74,6 +79,7 @@ export async function POST(req, { params }) {
   if (rateErr) return rateErr;
   try {
     await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
@@ -89,13 +95,14 @@ export async function POST(req, { params }) {
         return NextResponse.json({ error: 'Member name is required' }, { status: 400 });
       }
       const primaryRows = await sql`
-        SELECT id, phone, wa_id, location FROM patients WHERE id = ${id} LIMIT 1
+        SELECT id, phone, wa_id, location FROM patients WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
       `;
       if (primaryRows.length === 0) {
         return NextResponse.json({ error: 'Primary patient not found' }, { status: 404 });
       }
       const primary = primaryRows[0];
       const newMember = await createFamilyMember({
+        clinicId: tenant.clinicId,
         name: name.trim(),
         age: age ? parseInt(age, 10) : null,
         sex: sex || null,
@@ -116,7 +123,7 @@ export async function POST(req, { params }) {
       }
 
       const patients = await sql`
-        SELECT id FROM patients WHERE id IN (${id}, ${targetId}) LIMIT 2
+        SELECT id FROM patients WHERE clinic_id = ${tenant.clinicId} AND id IN (${id}, ${targetId}) LIMIT 2
       `;
       if (patients.length !== 2) {
         return NextResponse.json({ error: 'One or both patients not found' }, { status: 404 });

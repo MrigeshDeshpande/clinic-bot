@@ -1,14 +1,17 @@
 import { logger } from '@/lib/logger';
 import { EVENT_TYPES, TIMELINE_EVENT_METADATA_VERSION } from '@/lib/timelineEvents';
 
-export async function recordEvent(sql, { patient_id, event_type, actor_type, actor_id, source_type, source_id, metadata }) {
+export async function recordEvent(sql, { clinic_id, patient_id, event_type, actor_type, actor_id, source_type, source_id, metadata }) {
   if (!patient_id || !event_type) {
     logger.warn('TIMELINE_SKIP_MISSING_FIELDS', { patient_id, event_type });
     return null;
   }
   const [row] = await sql`
-    INSERT INTO patient_timeline_events (patient_id, event_type, actor_type, actor_id, source_type, source_id, metadata)
-    VALUES (${patient_id}, ${event_type}, ${actor_type || 'system'}, ${actor_id || null}, ${source_type || null}, ${source_id || null}, ${metadata || { version: TIMELINE_EVENT_METADATA_VERSION }})
+    INSERT INTO patient_timeline_events (clinic_id, patient_id, event_type, actor_type, actor_id, source_type, source_id, metadata)
+    VALUES (
+      COALESCE(${clinic_id || null}::uuid, (SELECT clinic_id FROM patients WHERE id = ${patient_id} LIMIT 1)),
+      ${patient_id}, ${event_type}, ${actor_type || 'system'}, ${actor_id || null}, ${source_type || null}, ${source_id || null}, ${metadata || { version: TIMELINE_EVENT_METADATA_VERSION }}
+    )
     RETURNING id, event_type, event_time
   `;
   return row || null;

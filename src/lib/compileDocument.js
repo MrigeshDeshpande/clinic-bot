@@ -174,7 +174,8 @@ export async function compileVisitDocument(appointmentId) {
         x: 0, y: A4_H - headerH, width: A4_W, height: headerH,
         color: rgb(0.05, 0.11, 0.16),
       });
-      page.drawText('Shri Balaji', {
+      const clinicLabel = appointment?.clinic_name || 'Dental Clinic';
+      page.drawText(clinicLabel, {
         x: IMG_MARGIN, y: A4_H - headerH + 10, size: 14, font: fontBold,
         color: rgb(1, 1, 1),
       });
@@ -184,7 +185,7 @@ export async function compileVisitDocument(appointmentId) {
       });
 
       // Centered watermark
-      const wmText = 'Shri Balaji';
+      const wmText = clinicLabel;
       const wmSize = 36;
       const wmW = fontBold.widthOfTextAtSize(wmText, wmSize);
       page.drawText(wmText, {

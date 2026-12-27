@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { getR2SignedUrl } from '@/lib/r2';
 import { compileVisitDocument } from '@/lib/compileDocument';
 import { logger } from '@/lib/logger';
-import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
+import { requireCsrf, checkRateLimit, requirePermission, jsonError } from '@/lib/apiAuth';
 
 /**
  * POST /api/dashboard/visits/[id]/compile
@@ -25,14 +26,25 @@ export async function POST(req, { params }) {
 
     // Ensure schema is up to date (compiled_document_key column)
     await runMigrations();
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'visit');
+    if (roleErr) return roleErr;
 
     const sql = getSql();
+
+    // Verify appointment belongs to this clinic
+    if (sql) {
+      const owned = await sql`SELECT id FROM appointments WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1`;
+      if (owned.length === 0) {
+        return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
+      }
+    }
 
     // Force recompile: clear cached key so we regenerate
     if (body.refresh === true && sql) {
       await sql`
         UPDATE appointments SET compiled_document_key = NULL, updated_at = NOW()
-        WHERE id = ${id}
+        WHERE id = ${id} AND clinic_id = ${tenant.clinicId}
       `;
       logger.info('COMPILE_FORCE_REFRESH', { appointmentId: id });
     }
@@ -40,7 +52,7 @@ export async function POST(req, { params }) {
     // Check for cached compiled document
     if (sql) {
       const existing = await sql`
-        SELECT compiled_document_key FROM appointments WHERE id = ${id} LIMIT 1
+        SELECT compiled_document_key FROM appointments WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
       `;
       if (existing && existing.length > 0 && existing[0].compiled_document_key) {
         const cachedUrl = await getR2SignedUrl(existing[0].compiled_document_key, 604800);

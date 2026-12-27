@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { supersedeAppointment } from '@/db/repositories/appointmentRepository';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
@@ -11,6 +12,7 @@ export async function POST(req, { params }) {
   if (rateErr) return rateErr;
   try {
     await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const { id } = await params;
     const body = await req.json();
@@ -20,9 +22,9 @@ export async function POST(req, { params }) {
       return NextResponse.json({ error: 'date and time are required' }, { status: 400 });
     }
 
-    // Get logical_id from the appointment id
+    // Get logical_id from the appointment id (scoped to clinic)
     const rows = await sql`
-      SELECT logical_id FROM appointments WHERE id = ${id} LIMIT 1
+      SELECT logical_id FROM appointments WHERE id = ${id} AND clinic_id = ${tenant.clinicId} LIMIT 1
     `;
     if (!rows || rows.length === 0) {
       return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });

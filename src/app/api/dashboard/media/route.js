@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { uploadToR2, r2Configured } from '@/lib/r2';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
@@ -10,6 +11,7 @@ export async function GET(req) {
   try {
     await runMigrations();
     const sql = getSql();
+    const tenant = await getRequestTenant(req);
     const { searchParams } = new URL(req.url);
     const q = (searchParams.get('q') || '').trim();
     const typeFilter = searchParams.get('type') || 'all';
@@ -37,6 +39,7 @@ export async function GET(req) {
       FROM media_assets ma
       LEFT JOIN appointments a ON a.id = ma.appointment_id
       LEFT JOIN patients p ON p.id = COALESCE(ma.patient_id, a.patient_id)
+      WHERE COALESCE(ma.clinic_id, a.clinic_id) = ${tenant.clinicId}
       ORDER BY ma.created_at DESC
       LIMIT 200
     `;
@@ -56,9 +59,12 @@ export async function GET(req) {
         COALESCE(p.phone, a.patient_phone, '') AS patient_phone
       FROM appointments a
       LEFT JOIN patients p ON p.id = a.patient_id
-      WHERE a.prescription_key IS NOT NULL
-         OR a.compiled_document_key IS NOT NULL
-         OR (a.chit_media IS NOT NULL AND array_length(a.chit_media, 1) > 0)
+      WHERE a.clinic_id = ${tenant.clinicId}
+        AND (
+          a.prescription_key IS NOT NULL
+          OR a.compiled_document_key IS NOT NULL
+          OR (a.chit_media IS NOT NULL AND array_length(a.chit_media, 1) > 0)
+        )
       ORDER BY a.updated_at DESC
       LIMIT 100
     `;

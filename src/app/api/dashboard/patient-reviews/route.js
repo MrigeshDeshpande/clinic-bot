@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, checkBodySize, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getCached, setCache, invalidateCache } from '@/lib/dataCache';
@@ -9,11 +10,13 @@ export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const { searchParams } = new URL(req.url);
     const limit = Math.min(parseInt(searchParams.get('limit') || '20', 10), 50);
     const q = searchParams.get('q') || '';
     const patientId = searchParams.get('patientId') || '';
-    const cacheKey = `patient-reviews:${q}:${patientId}:${limit}`;
+    const cacheKey = `patient-reviews:${tenant.clinicId}:${q}:${patientId}:${limit}`;
     const cached = getCached(cacheKey, 60_000);
     if (cached) return NextResponse.json(cached);
 
@@ -29,7 +32,7 @@ export async function GET(req) {
         FROM patient_reviews pr
         JOIN patients p ON pr.patient_id = p.id
         LEFT JOIN appointments a ON pr.appointment_id = a.id
-        WHERE pr.patient_id = ${patientId}
+        WHERE p.clinic_id = ${tenant.clinicId} AND pr.patient_id = ${patientId}
           AND (p.name ILIKE ${'%' + q + '%'} OR p.phone ILIKE ${'%' + q + '%'})
         ORDER BY pr.created_at DESC
         LIMIT ${limit}
@@ -43,7 +46,7 @@ export async function GET(req) {
         FROM patient_reviews pr
         JOIN patients p ON pr.patient_id = p.id
         LEFT JOIN appointments a ON pr.appointment_id = a.id
-        WHERE pr.patient_id = ${patientId}
+        WHERE p.clinic_id = ${tenant.clinicId} AND pr.patient_id = ${patientId}
         ORDER BY pr.created_at DESC
         LIMIT ${limit}
       `;
@@ -56,7 +59,7 @@ export async function GET(req) {
         FROM patient_reviews pr
         JOIN patients p ON pr.patient_id = p.id
         LEFT JOIN appointments a ON pr.appointment_id = a.id
-        WHERE p.name ILIKE ${'%' + q + '%'} OR p.phone ILIKE ${'%' + q + '%'}
+        WHERE p.clinic_id = ${tenant.clinicId} AND (p.name ILIKE ${'%' + q + '%'} OR p.phone ILIKE ${'%' + q + '%'})
         ORDER BY pr.created_at DESC
         LIMIT ${limit}
       `;
@@ -69,6 +72,7 @@ export async function GET(req) {
         FROM patient_reviews pr
         JOIN patients p ON pr.patient_id = p.id
         LEFT JOIN appointments a ON pr.appointment_id = a.id
+        WHERE p.clinic_id = ${tenant.clinicId}
         ORDER BY pr.created_at DESC
         LIMIT ${limit}
       `;
@@ -101,7 +105,12 @@ export async function POST(req) {
 
     const ratings = cleanRatings(rawRatings);
 
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
+    const owned = await sql`SELECT id FROM patients WHERE id = ${patient_id} AND clinic_id = ${tenant.clinicId} LIMIT 1`;
+    if (owned.length === 0) {
+      return NextResponse.json({ error: 'Patient not found' }, { status: 404 });
+    }
 
     const existing = await sql`
       SELECT id FROM patient_reviews WHERE appointment_id = ${appointment_id}

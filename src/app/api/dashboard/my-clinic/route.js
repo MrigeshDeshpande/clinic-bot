@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
-import { checkRateLimit, jsonError, sanitizeResponse } from '@/lib/apiAuth';
+import { checkRateLimit, requirePermission, jsonError, sanitizeResponse } from '@/lib/apiAuth';
 import { getClinicDateStr } from '@/lib/clinicTime';
 import { ensureMyClinicTables } from '@/lib/myClinicDb';
 
@@ -8,6 +9,9 @@ export async function GET(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    const tenant = await getRequestTenant(req);
+    const roleErr = await requirePermission(tenant, 'my_clinic');
+    if (roleErr) return roleErr;
     const sql = await ensureMyClinicTables();
     const { searchParams } = new URL(req.url);
     const period = searchParams.get('period') || 'month'; // 'day' | 'month' | 'all'
@@ -20,7 +24,7 @@ export async function GET(req) {
           COALESCE(SUM(COALESCE(paid_amount, 0)), 0)::bigint AS collected,
           COALESCE(SUM(CASE WHEN status = 'completed' THEN GREATEST(0, COALESCE(consultation_fee, 0) + COALESCE(treatment_charges, 0) + COALESCE(medicine_charges, 0) - COALESCE(paid_amount, 0)) ELSE 0 END), 0)::bigint AS remaining
         FROM appointments
-        WHERE status IN ('completed', 'confirmed')
+        WHERE clinic_id = ${tenant.clinicId} AND status IN ('completed', 'confirmed')
       `.catch(() => [{ collected: 0, remaining: 0 }]),
 
       period === 'day'
@@ -29,7 +33,7 @@ export async function GET(req) {
               COALESCE(SUM(COALESCE(paid_amount, 0)), 0)::bigint AS collected,
               COALESCE(SUM(CASE WHEN status = 'completed' THEN GREATEST(0, COALESCE(consultation_fee, 0) + COALESCE(treatment_charges, 0) + COALESCE(medicine_charges, 0) - COALESCE(paid_amount, 0)) ELSE 0 END), 0)::bigint AS remaining
             FROM appointments
-            WHERE status IN ('completed', 'confirmed') AND date = ${dateParam}::date
+            WHERE clinic_id = ${tenant.clinicId} AND status IN ('completed', 'confirmed') AND date = ${dateParam}::date
           `.catch(() => [{ collected: 0, remaining: 0 }])
         : period === 'month'
           ? sql`
@@ -37,7 +41,7 @@ export async function GET(req) {
                 COALESCE(SUM(COALESCE(paid_amount, 0)), 0)::bigint AS collected,
                 COALESCE(SUM(CASE WHEN status = 'completed' THEN GREATEST(0, COALESCE(consultation_fee, 0) + COALESCE(treatment_charges, 0) + COALESCE(medicine_charges, 0) - COALESCE(paid_amount, 0)) ELSE 0 END), 0)::bigint AS remaining
               FROM appointments
-              WHERE status IN ('completed', 'confirmed') AND TO_CHAR(date, 'YYYY-MM') = ${monthPrefix}
+              WHERE clinic_id = ${tenant.clinicId} AND status IN ('completed', 'confirmed') AND TO_CHAR(date, 'YYYY-MM') = ${monthPrefix}
             `.catch(() => [{ collected: 0, remaining: 0 }])
           : Promise.resolve(null),
 
@@ -49,7 +53,8 @@ export async function GET(req) {
                    GREATEST(0, COALESCE(consultation_fee, 0) + COALESCE(treatment_charges, 0) + COALESCE(medicine_charges, 0) - COALESCE(paid_amount, 0))::bigint AS balance_due,
                    payment_method, payment_status
             FROM appointments
-            WHERE status IN ('completed', 'confirmed')
+            WHERE clinic_id = ${tenant.clinicId}
+              AND status IN ('completed', 'confirmed')
               AND COALESCE(paid_amount, 0) > 0
               AND date = ${dateParam}::date
             ORDER BY date DESC, updated_at DESC
@@ -63,7 +68,8 @@ export async function GET(req) {
                      GREATEST(0, COALESCE(consultation_fee, 0) + COALESCE(treatment_charges, 0) + COALESCE(medicine_charges, 0) - COALESCE(paid_amount, 0))::bigint AS balance_due,
                      payment_method, payment_status
               FROM appointments
-              WHERE status IN ('completed', 'confirmed')
+              WHERE clinic_id = ${tenant.clinicId}
+                AND status IN ('completed', 'confirmed')
                 AND COALESCE(paid_amount, 0) > 0
                 AND TO_CHAR(date, 'YYYY-MM') = ${monthPrefix}
               ORDER BY date DESC, updated_at DESC
@@ -76,7 +82,8 @@ export async function GET(req) {
                      GREATEST(0, COALESCE(consultation_fee, 0) + COALESCE(treatment_charges, 0) + COALESCE(medicine_charges, 0) - COALESCE(paid_amount, 0))::bigint AS balance_due,
                      payment_method, payment_status
               FROM appointments
-              WHERE status IN ('completed', 'confirmed')
+              WHERE clinic_id = ${tenant.clinicId}
+                AND status IN ('completed', 'confirmed')
                 AND COALESCE(paid_amount, 0) > 0
               ORDER BY date DESC, updated_at DESC
               LIMIT 100
@@ -85,23 +92,25 @@ export async function GET(req) {
       period === 'day'
         ? sql`
             SELECT * FROM clinic_expenses
-            WHERE expense_date = ${dateParam}::date
+            WHERE clinic_id = ${tenant.clinicId} AND expense_date = ${dateParam}::date
             ORDER BY expense_date DESC, created_at DESC
           `.catch(() => [])
         : period === 'month'
           ? sql`
               SELECT * FROM clinic_expenses
-              WHERE TO_CHAR(expense_date, 'YYYY-MM') = ${monthPrefix}
+              WHERE clinic_id = ${tenant.clinicId} AND TO_CHAR(expense_date, 'YYYY-MM') = ${monthPrefix}
               ORDER BY expense_date DESC, created_at DESC
             `.catch(() => [])
           : sql`
               SELECT * FROM clinic_expenses
+              WHERE clinic_id = ${tenant.clinicId}
               ORDER BY expense_date DESC, created_at DESC
               LIMIT 200
             `.catch(() => []),
 
       sql`
         SELECT * FROM clinic_inventory
+        WHERE clinic_id = ${tenant.clinicId}
         ORDER BY (quantity <= min_stock) DESC, name ASC
       `.catch(() => []),
     ]);

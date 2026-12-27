@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSql } from '@/db/pool';
+import { getSql, runMigrations } from '@/db/pool';
+import { getRequestTenant } from '@/lib/tenant';
 import { logger } from '@/lib/logger';
 import { requireCsrf, checkRateLimit, jsonError } from '@/lib/apiAuth';
 
@@ -9,6 +10,8 @@ export async function PATCH(req) {
   const rateErr = checkRateLimit(req);
   if (rateErr) return rateErr;
   try {
+    await runMigrations();
+    const tenant = await getRequestTenant(req);
     const sql = getSql();
     const body = await req.json();
     const { appointmentId, arrivalStatus } = body;
@@ -23,7 +26,7 @@ export async function PATCH(req) {
     }
 
     // Fetch current state to validate transitions
-    const current = await sql`SELECT status, arrival_status FROM appointments WHERE id = ${appointmentId}`;
+    const current = await sql`SELECT status, arrival_status FROM appointments WHERE id = ${appointmentId} AND clinic_id = ${tenant.clinicId}`;
     if (!current || current.length === 0) {
       return NextResponse.json({ error: 'Appointment not found' }, { status: 404 });
     }
@@ -61,9 +64,9 @@ export async function PATCH(req) {
     }
 
     setClauses.push('updated_at = NOW()');
-    params.push(appointmentId);
+    params.push(appointmentId, tenant.clinicId);
 
-    await sql.unsafe(`UPDATE appointments SET ${setClauses.join(', ')} WHERE id = $${p}`, params);
+    await sql.unsafe(`UPDATE appointments SET ${setClauses.join(', ')} WHERE id = $${p} AND clinic_id = $${p + 1}`, params);
 
     const updated = await sql`
       SELECT id, status, arrival_status, arrived_at, called_at

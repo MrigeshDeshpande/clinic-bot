@@ -1,6 +1,7 @@
 import PDFDocument from 'pdfkit';
 import path from 'path';
 import { getSql } from '@/db/pool';
+import { DEFAULT_CLINIC_ID } from '@/lib/tenant';
 import { uploadToR2, getR2SignedUrl } from '@/lib/r2';
 import { CLINIC } from '@/config/clinic';
 import { logger } from '@/lib/logger';
@@ -14,15 +15,20 @@ const fontDir = path.join(process.cwd(), 'public', 'fonts');
 const FONT_REGULAR = path.join(fontDir, 'DejaVuSans.ttf');
 const FONT_BOLD = path.join(fontDir, 'DejaVuSans-Bold.ttf');
 
-async function loadSettings() {
+async function loadSettings(clinicId) {
   try {
     const sql = getSql();
-    const rows = await sql`SELECT key, value FROM settings`;
-    const s = {};
-    for (const row of rows) s[row.key] = row.value;
-    return s;
+    if (!sql) return { settings: {}, clinic: null };
+    const cid = clinicId || DEFAULT_CLINIC_ID;
+    const [rows, clinicRows] = await Promise.all([
+      sql`SELECT key, value FROM settings WHERE clinic_id = ${cid}`,
+      sql`SELECT id, name, subtitle, phone, email, address, logo_url FROM clinics WHERE id = ${cid} LIMIT 1`,
+    ]);
+    const settings = {};
+    for (const row of rows) settings[row.key] = row.value;
+    return { settings, clinic: clinicRows[0] || null };
   } catch {
-    return {};
+    return { settings: {}, clinic: null };
   }
 }
 
@@ -35,26 +41,29 @@ function pick(s, section, field, fallback) {
   }
 }
 
-export async function generatePrescription({ patient, visit, appointment }) {
-  const settings = await loadSettings();
+export async function generatePrescription({ patient, visit, appointment, clinicId }) {
+  const { settings, clinic } = await loadSettings(clinicId || appointment?.clinic_id);
 
   const primaryColor = pick(settings, 'prescription', 'primary_color', '#0d1b2a');
   const accentColor = pick(settings, 'prescription', 'accent_color', '#3a86c8');
   const lightGray = '#f1f5f9';
   const textGray = '#666666';
 
-  const clinicSubtitle = pick(settings, 'clinic', 'subtitle', 'Advanced Dental Care & Implant Center');
-  const clinicEmail = pick(settings, 'clinic', 'email', 'shribalajiadc@gmail.com');
-  const clinicInstagram = pick(settings, 'clinic', 'instagram', 'shribalaji_adc');
+  const clinicName = clinic?.name || 'Dental Clinic';
+  const clinicSubtitle = clinic?.subtitle || pick(settings, 'clinic', 'subtitle', 'Dental Care & Implant Center');
+  const clinicEmail = clinic?.email || pick(settings, 'clinic', 'email', '');
+  const clinicPhone = clinic?.phone || CLINIC.phone || '';
+  const clinicAddress = clinic?.address || '';
+  const clinicInstagram = pick(settings, 'clinic', 'instagram', '');
   const timingMonSat = pick(settings, 'clinic', 'timing_mon_sat', '10:00 AM \u2013 8:00 PM');
   const timingSun = pick(settings, 'clinic', 'timing_sun', '10:00 AM \u2013 2:00 PM');
 
   const docQual = pick(settings, 'doctor', 'qualifications', '');
   const docReg = pick(settings, 'doctor', 'registration', '');
-  const docDesignation = pick(settings, 'doctor', 'designation', 'Dental Surgeon | Oral Implantologist');
+  const docDesignation = pick(settings, 'doctor', 'designation', 'Dental Surgeon');
 
   const showWatermark = pick(settings, 'prescription', 'show_watermark', true);
-  const watermarkText = pick(settings, 'prescription', 'watermark_text', 'Shri Balaji');
+  const watermarkText = pick(settings, 'prescription', 'watermark_text', clinicName);
   const showRx = pick(settings, 'prescription', 'show_rx', true);
   const genericSubstitution = pick(settings, 'prescription', 'generic_substitution', true);
   const borderEnabled = pick(settings, 'prescription', 'border_enabled', true);
@@ -104,7 +113,7 @@ export async function generatePrescription({ patient, visit, appointment }) {
 
   // Brand wordmark — lineBreak:false so it can never bleed past the divider
   doc.fillColor('#ffffff').font('Bold').fontSize(32);
-  doc.text('Shri Balaji', brandX, 30, { lineBreak: false });
+  doc.text(clinicName, brandX, 30, { width: dividerX - brandX - 6, lineBreak: false, ellipsis: true });
 
   // Subtitle — split on "&"; line 2 gets a thin accent line on each side
   const subFont = 8;
@@ -157,28 +166,36 @@ export async function generatePrescription({ patient, visit, appointment }) {
   const dotR = 1.8;
   const textX = rightX + 12;
   // Normalize phone: keep digits only, drop a leading 91 if the result would be 12 digits → no double +91
-  const phoneDigits = String(CLINIC.phone || '9111594782').replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '');
-  const instaHandle = (clinicInstagram || 'shribalaji_adc').replace(/^@/, '');
+  const phoneDigits = String(clinicPhone || '').replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '');
+  const instaHandle = (clinicInstagram || '').replace(/^@/, '');
 
   ry += 20;
   doc.font('Regular').fontSize(9.5);
-  doc.save(); doc.fillColor(accentColor).circle(rightX + dotR, ry + 5, dotR).fill(); doc.restore();
-  doc.fillColor('#e6eef7').text(`+91-${phoneDigits}`, textX, ry, { lineBreak: false });
-  const phoneW = doc.widthOfString(`+91-${phoneDigits}`);
-  doc.link(textX, ry, phoneW, 12, `tel:+91${phoneDigits}`);
-  const igDotX = textX + phoneW + 16;
-  doc.save(); doc.fillColor(accentColor).circle(igDotX + dotR, ry + 5, dotR).fill(); doc.restore();
-  doc.fillColor('#e6eef7').text(instaHandle, igDotX + 10, ry, { lineBreak: false });
-  doc.link(igDotX + 10, ry, doc.widthOfString(instaHandle), 12, `https://instagram.com/${instaHandle}`);
+  if (phoneDigits) {
+    doc.save(); doc.fillColor(accentColor).circle(rightX + dotR, ry + 5, dotR).fill(); doc.restore();
+    doc.fillColor('#e6eef7').text(`+91-${phoneDigits}`, textX, ry, { lineBreak: false });
+    const phoneW = doc.widthOfString(`+91-${phoneDigits}`);
+    doc.link(textX, ry, phoneW, 12, `tel:+91${phoneDigits}`);
+    if (instaHandle) {
+      const igDotX = textX + phoneW + 16;
+      doc.save(); doc.fillColor(accentColor).circle(igDotX + dotR, ry + 5, dotR).fill(); doc.restore();
+      doc.fillColor('#e6eef7').text(instaHandle, igDotX + 10, ry, { lineBreak: false });
+      doc.link(igDotX + 10, ry, doc.widthOfString(instaHandle), 12, `https://instagram.com/${instaHandle}`);
+    }
+  }
 
-  ry += 16;
-  doc.save(); doc.fillColor(accentColor).circle(rightX + dotR, ry + 5, dotR).fill(); doc.restore();
-  doc.fillColor('#e6eef7').text(clinicEmail, textX, ry, { lineBreak: false });
-  doc.link(textX, ry, doc.widthOfString(clinicEmail), 12, `mailto:${clinicEmail}`);
+  if (clinicEmail) {
+    ry += 16;
+    doc.save(); doc.fillColor(accentColor).circle(rightX + dotR, ry + 5, dotR).fill(); doc.restore();
+    doc.fillColor('#e6eef7').text(clinicEmail, textX, ry, { lineBreak: false });
+    doc.link(textX, ry, doc.widthOfString(clinicEmail), 12, `mailto:${clinicEmail}`);
+  }
 
-  ry += 16;
-  doc.save(); doc.fillColor(accentColor).circle(rightX + dotR, ry + 5, dotR).fill(); doc.restore();
-  doc.fillColor('#e6eef7').text('MIG-1/321, Amdi Nagar, Hudco, Bhilai', textX, ry, { width: rightW - 12, lineBreak: false, ellipsis: true });
+  if (clinicAddress) {
+    ry += 16;
+    doc.save(); doc.fillColor(accentColor).circle(rightX + dotR, ry + 5, dotR).fill(); doc.restore();
+    doc.fillColor('#e6eef7').text(clinicAddress, textX, ry, { width: rightW - 12, lineBreak: false, ellipsis: true });
+  }
 
   // ── Timing bar (bottom, full width) ──
   const stripY = 132;
@@ -199,7 +216,7 @@ export async function generatePrescription({ patient, visit, appointment }) {
     const wmLogoPath = path.join(process.cwd(), 'public', 'logo1.png');
     try {
       doc.image(wmLogoPath, (PAGE_WIDTH - 200) / 2, 260, { width: 200 });
-      const wmText = watermarkText || 'Shri Balaji';
+      const wmText = watermarkText || clinicName;
       doc.fontSize(28).font('Bold').fillColor(primaryColor);
       const wmTW = doc.widthOfString(wmText);
       doc.text(wmText, 0, 540, { width: PAGE_WIDTH, align: 'center' });
@@ -543,8 +560,8 @@ export async function generatePrescription({ patient, visit, appointment }) {
 }
 
 // ─── DENTAL CHART PDF ───
-export async function generateDentalChart({ patient, visit, appointment }) {
-  const settings = await loadSettings();
+export async function generateDentalChart({ patient, visit, appointment, clinicId }) {
+  const { settings, clinic: chartClinic } = await loadSettings(clinicId || appointment?.clinic_id);
   const primaryColor = pick(settings, 'prescription', 'primary_color', '#0d1b2a');
   const accentColor = pick(settings, 'prescription', 'accent_color', '#3a86c8');
 
@@ -583,10 +600,11 @@ export async function generateDentalChart({ patient, visit, appointment }) {
   }
 
   const brandX = LM + 40;
+  const chartClinicName = chartClinic?.name || 'Dental Clinic';
   doc.fillColor('#ffffff').font('Bold').fontSize(20);
-  doc.text('Shri Balaji', brandX, 6, { lineBreak: false });
+  doc.text(chartClinicName, brandX, 6, { lineBreak: false });
   doc.fillColor(accentColor).font('Regular').fontSize(7);
-  const clinicSubtitle = pick(settings, 'clinic', 'subtitle', 'Advanced Dental Care & Implant Center');
+  const clinicSubtitle = chartClinic?.subtitle || pick(settings, 'clinic', 'subtitle', 'Dental Care & Implant Center');
   doc.text(clinicSubtitle.toUpperCase(), brandX, 28, { lineBreak: false, ellipsis: true });
 
   // Right: Dental Chart title + patient info
@@ -603,14 +621,14 @@ export async function generateDentalChart({ patient, visit, appointment }) {
   doc.rect(0, barY, PW, 14).fill(primaryColor);
   doc.opacity(1);
   doc.fillColor('#e6eef7').font('Regular').fontSize(7);
-  const phoneDigits = String(CLINIC.phone || '9111594782').replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '');
-  const doctorLabel = `DR. ${(CLINIC.doctor?.name || 'M. VISHNU VARDHAN').replace(/^Dr\.\s*/i, '').toUpperCase()}`;
-  const clinicEmail = pick(settings, 'clinic', 'email', 'shribalajiadc@gmail.com');
-  doc.text(`${doctorLabel}  |  +91-${phoneDigits}  |  ${clinicEmail}`, LM, barY + 4, { lineBreak: false });
+  const phoneDigits = String(chartClinic?.phone || CLINIC.phone || '').replace(/[^\d]/g, '').replace(/^91(?=\d{10}$)/, '');
+  const doctorLabel = `DR. ${(CLINIC.doctor?.name || 'CONSULTING DOCTOR').replace(/^Dr\.\s*/i, '').toUpperCase()}`;
+  const clinicEmail = chartClinic?.email || pick(settings, 'clinic', 'email', '');
+  doc.text(`${doctorLabel}${phoneDigits ? `  |  +91-${phoneDigits}` : ''}${clinicEmail ? `  |  ${clinicEmail}` : ''}`, LM, barY + 4, { lineBreak: false });
 
   // Watermark
   const showWatermark = pick(settings, 'prescription', 'show_watermark', true);
-  const watermarkText = pick(settings, 'prescription', 'watermark_text', 'Shri Balaji');
+  const watermarkText = pick(settings, 'prescription', 'watermark_text', chartClinicName);
   if (showWatermark && watermarkText) {
     doc.save();
     doc.opacity(0.06);

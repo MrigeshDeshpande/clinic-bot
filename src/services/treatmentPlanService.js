@@ -1,7 +1,7 @@
 import { recordPlanCreated, recordStepCompleted, recordPlanCompleted } from './timelineService';
 import { ACTOR_TYPES } from '@/lib/timelineEvents';
 
-export async function createPlanWithSteps({ patientId, procedureCodeId, toothNumber, source }, sql) {
+export async function createPlanWithSteps({ clinicId, patientId, procedureCodeId, toothNumber, source }, sql) {
   if (!patientId) throw Object.assign(new Error('patientId is required'), { status: 400 });
   if (!procedureCodeId) throw Object.assign(new Error('procedureCodeId is required'), { status: 400 });
 
@@ -15,9 +15,10 @@ export async function createPlanWithSteps({ patientId, procedureCodeId, toothNum
 
     const [plan] = await tx`
       INSERT INTO treatment_plans (
-        patient_id, procedure_code_id, tooth_number, source,
+        clinic_id, patient_id, procedure_code_id, tooth_number, source,
         expected_steps, next_action
       ) VALUES (
+        COALESCE(${clinicId || null}::uuid, (SELECT clinic_id FROM patients WHERE id = ${patientId} LIMIT 1)),
         ${patientId}, ${procedureCodeId}, ${toothNumber || null},
         ${source || 'doctor'}, ${stepNames.length}, ${stepNames[0] || null}
       )
