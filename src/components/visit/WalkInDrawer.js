@@ -15,6 +15,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
   const [searching, setSearching] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
   const searchCacheRef = useRef(new Map());
 
   // Patient search with debounce + cache
@@ -61,7 +62,12 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
 
   const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim()) {
+      setFieldErrors({ name: 'Patient Name is required' });
+      setError('Please fill in the required field: Patient Name');
+      return;
+    }
+    setFieldErrors({});
     setError('');
     setSubmitting(true);
     try {
@@ -132,15 +138,23 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-4">
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              Fields marked <span className="text-red-500 font-semibold">*</span> are required; all others are optional.
+            </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Name *</label>
-              <input type="text" value={name} onChange={e => setName(e.target.value)} autoFocus
-                className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Patient Name <span className="text-red-500">*</span>
+              </label>
+              <input type="text" value={name} onChange={e => { setName(e.target.value); if (fieldErrors.name) setFieldErrors({}); if (error) setError(''); }} autoFocus
+                className={`w-full px-3 py-2 bg-white dark:bg-gray-800 border rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 transition-all ${fieldErrors.name ? 'border-red-400 dark:border-red-600 focus:ring-red-200 dark:focus:ring-red-900/40' : 'border-gray-200 dark:border-gray-700 focus:ring-blue-500/20 focus:border-blue-500'}`}
                 placeholder="Patient name" />
+              {fieldErrors.name && (
+                <p className="text-xs text-red-600 dark:text-red-400 mt-1">{fieldErrors.name}</p>
+              )}
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Phone</label>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Phone <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
               <div className="flex gap-1">
                 <span className="px-2.5 py-2 text-sm text-gray-500 dark:text-gray-400 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg">+91</span>
                 <input type="tel" value={phone} onChange={e => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
@@ -149,14 +163,14 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
               </div>
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Age</label>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Age <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
               <input type="number" value={age} onChange={e => setAge(e.target.value)}
                 min={0} max={150}
                 className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 placeholder="Years" />
             </div>
             <div>
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Sex</label>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Sex <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
               <select value={sex} onChange={e => setSex(e.target.value)}
                 className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all">
                 <option value="">Select</option>
@@ -166,7 +180,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
               </select>
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Location</label>
+              <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Location <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
               <div className="flex gap-2">
                 <select value={showCustomLocation ? 'Other' : location} onChange={e => {
                   if (e.target.value === 'Other') { setShowCustomLocation(true); setLocation(''); }
@@ -194,7 +208,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
                 className="h-10 px-4 border border-gray-200 dark:border-gray-700 text-gray-700 dark:text-gray-200 text-xs sm:text-sm font-medium rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer">
                 Cancel
               </button>
-              <button type="submit" disabled={submitting || !name.trim()}
+              <button type="submit" disabled={submitting}
                 className="h-10 px-4 text-xs sm:text-sm font-semibold rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer whitespace-nowrap">
                 {submitting ? 'Creating...' : 'Start Consultation'}
               </button>

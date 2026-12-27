@@ -224,14 +224,14 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
           <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-3.5">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div className="relative">
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Patient Name *</label>
+            <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Patient Name <span className="text-red-500">*</span></label>
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
               <input
                 ref={nameInputRef}
                 type="text"
                 value={name}
-                onChange={e => { setName(e.target.value); setSelectedPatient(null); }}
+                onChange={e => { setName(e.target.value); setSelectedPatient(null); if (error) setError(''); }}
                 onKeyDown={e => {
                   if (searchState === 'success' && searchResults.length > 0) {
                     if (e.key === 'ArrowDown') {
@@ -249,7 +249,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
                   }
                 }}
                 placeholder="Type patient name..."
-                className="w-full pl-9 pr-3 py-2.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-600 rounded-xl text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-gray-200 dark:focus:ring-gray-600 transition-colors placeholder-gray-400 dark:placeholder-gray-500"
+                className={`w-full pl-9 pr-3 py-2.5 bg-white dark:bg-gray-800 border rounded-xl text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 transition-colors placeholder-gray-400 dark:placeholder-gray-500 ${error && !name.trim() ? 'border-red-400 dark:border-red-600 focus:ring-red-200 dark:focus:ring-red-900/40' : 'border-gray-200 dark:border-gray-600 focus:ring-gray-200 dark:focus:ring-gray-600'}`}
               />
               {searchState === 'searching' && (
                 <div className="absolute right-3 top-1/2 -translate-y-1/2">
@@ -293,7 +293,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Phone</label>
+            <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Phone <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span></label>
             <div className="flex">
               <span className="inline-flex items-center px-3 py-2.5 bg-gray-100 dark:bg-gray-700 border border-r-0 border-gray-200 dark:border-gray-600 rounded-l-xl text-sm font-medium text-gray-600 dark:text-gray-300 shrink-0">{PHONE_PREFIX}</span>
               <input
@@ -442,7 +442,7 @@ export default function RapidWalkInModal({ onClose, onSuccess, showToast, date, 
             <button type="button" onClick={onClose} className="h-10 px-4 border border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 text-xs sm:text-sm font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-all cursor-pointer">Cancel</button>
             <button
               type="submit"
-              disabled={saving || !name.trim()}
+              disabled={saving}
               className="h-10 px-4 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs sm:text-sm font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer whitespace-nowrap"
             >
               {saving ? (

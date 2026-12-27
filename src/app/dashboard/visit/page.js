@@ -1499,13 +1499,20 @@ function VisitPageInner() {
 
   function validate() {
     const e = {};
-    if (!form.patientName.trim()) e.patientName = 'Patient name is required';
+    if (!form.patientName.trim()) e.patientName = 'Patient Name is required';
     if (selectedTreatments.length === 0 && visitMode !== VISIT_MODES.CREATE_WALK_IN) {
-      e.treatment = 'Please select at least one treatment';
+      e.treatment = 'Treatment (select at least one)';
     }
     setErrors(e);
     const valid = Object.keys(e).length === 0;
-    if (!valid) showToast('Please fill in all required fields (name + treatment)', 'error');
+    if (!valid) {
+      const missingFields = [
+        e.patientName && 'Patient Name',
+        e.treatment && 'Treatment',
+      ].filter(Boolean);
+      showToast(`Missing required field${missingFields.length > 1 ? 's' : ''}: ${missingFields.join(', ')}`, 'error');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     return valid;
   }
 
@@ -2483,6 +2490,26 @@ function VisitPageInner() {
           </div>
         </div>
 
+        {Object.keys(errors).length > 0 && (
+          <div className="mt-3 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/30 px-4 py-3 flex items-start justify-between gap-3">
+            <div className="text-xs text-red-700 dark:text-red-300 space-y-1">
+              <p className="font-semibold">Please fix the following before saving:</p>
+              <ul className="list-disc list-inside space-y-0.5">
+                {Object.entries(errors).map(([field, msg]) => (
+                  <li key={field}>{msg}</li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrors({})}
+              className="text-red-500 hover:text-red-700 dark:hover:text-red-200 text-xs font-medium shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
+
         <form id="visit-form" onSubmit={handleSubmit}>
           {/* ── Draft restore banner ── */}
           {draftAvailable && (
@@ -3051,6 +3078,26 @@ function VisitPageInner() {
             </button>
           </div>
         </div>
+
+        {Object.keys(errors).length > 0 && (
+          <div className="mt-3 rounded-xl border border-red-200 dark:border-red-800/70 bg-red-50 dark:bg-red-950/30 px-4 py-3 flex items-start justify-between gap-3">
+            <div className="text-xs text-red-700 dark:text-red-300 space-y-1">
+              <p className="font-semibold">Please fix the following before saving:</p>
+              <ul className="list-disc list-inside space-y-0.5">
+                {Object.entries(errors).map(([field, msg]) => (
+                  <li key={field}>{msg}</li>
+                ))}
+              </ul>
+            </div>
+            <button
+              type="button"
+              onClick={() => setErrors({})}
+              className="text-red-500 hover:text-red-700 dark:hover:text-red-200 text-xs font-medium shrink-0 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {/* ── Overlays ── */}
         {showPreview && (
