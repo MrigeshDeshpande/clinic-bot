@@ -197,6 +197,7 @@ function VisitPageInner() {
   const [appointmentId, setAppointmentId] = useState(searchParams.get('appointmentId'));
   const prefillName = searchParams.get('name') || '';
   const prefillTreatment = searchParams.get('treatment') || '';
+  const prefillCc = searchParams.get('cc') || '';
   const returnTo = searchParams.get('returnTo') || 'appointments';
 
   const [visitMode, setVisitMode] = useState(() => deriveVisitMode(searchParams, null));
@@ -207,6 +208,7 @@ function VisitPageInner() {
     ...EMPTY_VISIT_FORM,
     patientName: prefillName,
     treatment: prefillTreatment,
+    chiefComplaint: prefillCc,
   }));
   const [adviceOptions, setAdviceOptions] = useState([]);
   const [diagnosisOptions, setDiagnosisOptions] = useState([]);
@@ -1150,6 +1152,7 @@ function VisitPageInner() {
       patientAge: patientData.age?.toString() || '',
       patientSex: patientData.sex || '',
       patientLocation: patientData.location || '',
+      chiefComplaint: patientData.chiefComplaint || f.chiefComplaint,
     }));
     if (patientData.location && !LOCATIONS.includes(patientData.location)) setShowCustomLocation(true);
 

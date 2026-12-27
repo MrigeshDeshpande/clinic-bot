@@ -10,6 +10,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
   const [sex, setSex] = useState('');
   const [location, setLocation] = useState('');
   const [showCustomLocation, setShowCustomLocation] = useState(false);
+  const [chiefComplaint, setChiefComplaint] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -72,6 +73,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
         age: age || '',
         sex: sex || '',
         location: location || '',
+        chiefComplaint: chiefComplaint.trim(),
       });
       if (result === false) {
         setError('Could not register patient. Check details and try again.');
@@ -81,7 +83,7 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
     } finally {
       setSubmitting(false);
     }
-  }, [name, phone, age, sex, location, onComplete]);
+  }, [name, phone, age, sex, location, chiefComplaint, onComplete]);
 
   const isExistingPatient = searchQuery.trim().length >= 2 && searchResults.length > 0;
 
@@ -192,6 +194,18 @@ export default function WalkInDrawer({ onComplete, onClose, initialName = '', in
                   placeholder="Enter location"
                   className="mt-2 w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" />
               )}
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">
+                Chief Complaint (CC) <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+              </label>
+              <textarea
+                rows={2}
+                value={chiefComplaint}
+                onChange={e => setChiefComplaint(e.target.value)}
+                placeholder="e.g. Pain in lower right back tooth since 3 days..."
+                className="w-full px-3 py-2 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all placeholder-gray-400 dark:placeholder-gray-500"
+              />
             </div>
             </div>
 
