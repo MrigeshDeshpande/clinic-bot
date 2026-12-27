@@ -189,7 +189,7 @@ export default function VisitPage() {
 }
 
 function VisitPageInner() {
-  const { showToast } = useContext(ToastContext);
+  const { showToast, activeClinic } = useContext(ToastContext);
   const { setSidebarCollapsed } = useContext(SidebarContext);
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -1970,7 +1970,7 @@ function VisitPageInner() {
                     body: JSON.stringify({
                       to: id,
                       template: 'feedback_request',
-                      params: [result?.patient_name || 'Patient', CLINIC.name],
+                      params: [result?.patient_name || 'Patient', activeClinic?.name || CLINIC.name],
                     }),
                   });
                   if (res.ok) showToast('Google review link sent on WhatsApp', 'success');

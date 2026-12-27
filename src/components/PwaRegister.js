@@ -54,7 +54,7 @@ export default function PwaRegister() {
           <Image src="/icon-192.png" alt="" width={40} height={40} className="w-10 h-10 rounded-xl shrink-0" />
           <div className="flex-1 min-w-0">
             <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">Install App</p>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Add Shri Balaji Dental Clinic to your home screen for quick access</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Add AdhyayanX to your home screen for quick access</p>
           </div>
           <button
             onClick={() => setShowPrompt(false)}

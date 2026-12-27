@@ -3,9 +3,11 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useState, useEffect, useRef, createContext, useContext } from 'react';
+import { useState, useEffect, useRef, useCallback, createContext, useContext } from 'react';
 import dynamic from 'next/dynamic';
-import { LayoutDashboard, CalendarDays, Users, UserPlus, Image as ImageIcon, BarChart3, PenSquare, ClipboardList, Star, CalendarOff, Bell, Settings, Sun, Moon, X, Menu, Building2 } from 'lucide-react';
+import { LayoutDashboard, CalendarDays, Users, UserPlus, Image as ImageIcon, BarChart3, PenSquare, ClipboardList, Star, CalendarOff, Bell, Settings, Sun, Moon, X, Menu, Building2, ChevronsUpDown, Check, Activity, MessageSquare, ShieldCheck, IndianRupee, Lock } from 'lucide-react';
+import { invalidateFetchCache } from '@/lib/clientFetchCache';
+import { PATH_TO_RESOURCE, hasPermission, isTabVisible } from '@/lib/rbac';
 
 const NotificationPanel = dynamic(() => import('@/components/NotificationPanel'), { ssr: false });
 
@@ -13,6 +15,26 @@ export const DateContext = createContext();
 export const ThemeContext = createContext();
 export const ToastContext = createContext();
 export const SidebarContext = createContext();
+
+const SUPER_ADMIN_NAV_GROUPS = [
+  {
+    label: 'PLATFORM',
+    items: [
+      { href: '/dashboard/admin/overview', label: 'Platform Overview', icon: BarChart3 },
+      { href: '/dashboard/onboarding', label: 'Clinics & Onboarding', icon: Building2 },
+      { href: '/dashboard/admin/users', label: 'Clinic Users', icon: Users },
+    ],
+  },
+  {
+    label: 'OPERATIONS',
+    items: [
+      { href: '/dashboard/admin/billing', label: 'Billing & Lock', icon: IndianRupee },
+      { href: '/dashboard/admin/integrations', label: 'WhatsApp & Integrations', icon: MessageSquare },
+      { href: '/dashboard/admin/health', label: 'System Health', icon: Activity },
+      { href: '/dashboard/admin/audit', label: 'Plans & Audit Log', icon: ShieldCheck },
+    ],
+  },
+];
 
 const NAV_GROUPS = [
   {
@@ -149,26 +171,74 @@ function GlobalSearch() {
   );
 }
 
+function ClinicLogoBadge({ clinic, size = 28 }) {
+  if (clinic?.logo_url) {
+    return (
+      <Image
+        src={clinic.logo_url}
+        alt={clinic.name || 'Clinic'}
+        width={size}
+        height={size}
+        className="rounded-lg object-contain"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return (
+    <div
+      className="rounded-lg bg-gradient-to-br from-blue-600 to-teal-500 text-white flex items-center justify-center shrink-0"
+      style={{ width: size, height: size }}
+    >
+      <Building2 className="w-4 h-4" />
+    </div>
+  );
+}
+
 function SidebarContent({ pathname, onNavClick, mobile = false }) {
   const router = useRouter();
   const { sidebarCollapsed: collapsed, setSidebarCollapsed } = useContext(SidebarContext);
+  const { activeClinic, isSuperAdmin, platformMode, userRole, userRoles, rbac, clinicLoaded, clinicsList, switchClinic } = useContext(ToastContext) || {};
+  const activeRoles = userRoles?.length ? userRoles : [userRole || 'admin'];
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const switcherRef = useRef(null);
+  const inPlatformMode = Boolean(isSuperAdmin && platformMode);
+  const clinicName = inPlatformMode ? 'AdhyayanX' : (clinicLoaded ? (activeClinic?.name || 'AdhyayanX') : '');
+  const clinicSubtitle = inPlatformMode ? 'Super-Admin Console' : (activeClinic?.subtitle ?? '');
+
+  useEffect(() => {
+    function handleOutside(e) {
+      if (switcherRef.current && !switcherRef.current.contains(e.target)) {
+        setSwitcherOpen(false);
+      }
+    }
+    if (switcherOpen) {
+      document.addEventListener('mousedown', handleOutside);
+      return () => document.removeEventListener('mousedown', handleOutside);
+    }
+  }, [switcherOpen]);
 
   return (
     <>
       {/* Logo + Sidebar Collapse Icon */}
       <div className={`${collapsed ? 'flex flex-col items-center gap-2 py-3 border-b border-gray-100 dark:border-gray-800' : 'px-4 min-h-14 py-2 flex items-center justify-between gap-2 border-b border-gray-100 dark:border-gray-800'}`}>
-        <Link href="/dashboard" onClick={onNavClick} className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
+        <Link href={inPlatformMode ? '/dashboard/onboarding' : '/dashboard'} onClick={onNavClick} className={`flex items-center min-w-0 ${collapsed ? '' : 'gap-2.5'}`}>
           <div className="w-8 h-8 rounded-xl flex items-center justify-center flex-shrink-0">
-            <Image src="/logo1.png" alt="Shri Balaji Advanced Dental Care & Implant Center" width={28} height={28} className="w-7 h-7 rounded-lg object-contain" />
+            <ClinicLogoBadge clinic={inPlatformMode ? null : activeClinic} size={28} />
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm leading-tight">
-                Shri Balaji
-              </p>
-              <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight">
-                Advanced Dental Care &amp; Implant Center
-              </p>
+              {clinicName ? (
+                <p className="font-semibold text-gray-900 dark:text-gray-100 text-sm leading-tight truncate">
+                  {clinicName}
+                </p>
+              ) : (
+                <span className="block h-3.5 w-28 rounded bg-gray-200 dark:bg-gray-700 animate-pulse" />
+              )}
+              {clinicSubtitle && (
+                <p className="text-[11px] text-gray-500 dark:text-gray-400 leading-tight truncate">
+                  {clinicSubtitle}
+                </p>
+              )}
             </div>
           )}
         </Link>
@@ -182,8 +252,50 @@ function SidebarContent({ pathname, onNavClick, mobile = false }) {
         </button>
       </div>
 
+      {/* Super-Admin Quick Clinic Switcher (only when inside a clinic workspace) */}
+      {isSuperAdmin && !inPlatformMode && !collapsed && clinicsList?.length > 1 && (
+        <div className="px-3 pt-2.5 pb-1 relative" ref={switcherRef}>
+          <button
+            type="button"
+            onClick={() => setSwitcherOpen(prev => !prev)}
+            className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-blue-50/80 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200/70 dark:border-blue-800/60 hover:bg-blue-100/70 dark:hover:bg-blue-900/40 transition-colors cursor-pointer"
+          >
+            <span className="truncate">Switch clinic: {clinicName}</span>
+            <ChevronsUpDown className="w-3.5 h-3.5 shrink-0 opacity-75" />
+          </button>
+          {switcherOpen && (
+            <div className="absolute left-3 right-3 top-full mt-1 z-50 rounded-xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 shadow-lg py-1 max-h-56 overflow-y-auto">
+              {clinicsList.map(c => {
+                const isCurrent = c.id === activeClinic?.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={async () => {
+                      setSwitcherOpen(false);
+                      if (!isCurrent && switchClinic) {
+                        await switchClinic(c.id);
+                        onNavClick?.();
+                      }
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-xs transition-colors cursor-pointer ${
+                      isCurrent
+                        ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 font-semibold'
+                        : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'
+                    }`}
+                  >
+                    <span className="truncate">{c.name}</span>
+                    {isCurrent && <Check className="w-3.5 h-3.5 shrink-0 text-blue-600 dark:text-blue-400" />}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Mobile-only Search inside Drawer */}
-      {mobile && (
+      {mobile && !inPlatformMode && (
         <div className="px-3 pt-3 pb-1 md:hidden">
           <GlobalSearch />
         </div>
@@ -191,7 +303,23 @@ function SidebarContent({ pathname, onNavClick, mobile = false }) {
 
       {/* Navigation */}
       <nav className={`flex-1 overflow-y-auto ${collapsed ? 'px-1.5 py-3 space-y-5' : 'px-3 py-4'}`}>
-        {NAV_GROUPS.map((group, gi) => (
+        {!clinicLoaded ? (
+          <div className="space-y-2 px-2 py-2">
+            <div className="h-8 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse" />
+            <div className="h-8 rounded-lg bg-gray-100 dark:bg-gray-800 animate-pulse opacity-75" />
+          </div>
+        ) : (inPlatformMode ? SUPER_ADMIN_NAV_GROUPS : NAV_GROUPS).map((group, gi) => {
+          const rawItems = !inPlatformMode && group.label === 'OPERATIONS' && isSuperAdmin
+            ? [...group.items, { href: '/dashboard/onboarding', label: 'Clinics', icon: Building2 }]
+            : group.items;
+          const items = inPlatformMode
+            ? rawItems
+            : rawItems.filter(item => {
+                const resKey = PATH_TO_RESOURCE[item.href];
+                return resKey ? isTabVisible(rbac, activeRoles, resKey, isSuperAdmin) : true;
+              });
+          if (items.length === 0) return null;
+          return (
           <div key={group.label}>
             {!collapsed && gi > 0 && <div className="mt-4" />}
             {!collapsed && (
@@ -200,7 +328,7 @@ function SidebarContent({ pathname, onNavClick, mobile = false }) {
               </p>
             )}
             <div className={`${collapsed ? 'flex flex-col items-center gap-1' : 'space-y-0.5'}`}>
-              {group.items.map(item => {
+              {items.map(item => {
                 const Icon = item.icon;
                 const active = pathname === item.href;
                 return (
@@ -232,23 +360,26 @@ function SidebarContent({ pathname, onNavClick, mobile = false }) {
               })}
             </div>
           </div>
-        ))}
+          );
+        })}
       </nav>
       {/* Mobile-only Settings & Logout inside Drawer */}
       {mobile && (
         <div className="md:hidden border-t border-gray-100 dark:border-gray-800 p-3 space-y-1">
-          <Link
-            href="/dashboard/settings"
-            onClick={onNavClick}
-            className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
-              pathname === '/dashboard/settings'
-                ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
-                : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
-            }`}
-          >
-            <Settings className="w-4 h-4" />
-            Settings
-          </Link>
+          {!inPlatformMode && hasPermission(rbac, activeRoles, 'settings', isSuperAdmin) && (
+            <Link
+              href="/dashboard/settings"
+              onClick={onNavClick}
+              className={`flex items-center gap-3 px-3.5 py-2 rounded-xl text-sm font-medium transition-colors ${
+                pathname === '/dashboard/settings'
+                  ? 'text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30'
+                  : 'text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'
+              }`}
+            >
+              <Settings className="w-4 h-4" />
+              Settings
+            </Link>
+          )}
           <button
             type="button"
             onClick={async () => {
@@ -262,6 +393,15 @@ function SidebarContent({ pathname, onNavClick, mobile = false }) {
             </svg>
             Logout
           </button>
+        </div>
+      )}
+      {!inPlatformMode && (
+        <div className="mt-auto border-t border-gray-100 dark:border-gray-800 px-3 py-2.5 text-center text-[10px] text-gray-400 dark:text-gray-500">
+          {collapsed && !mobile ? (
+            <span aria-label="Made with love by AdhyayanX Team" title="Made with ❤️ by AdhyayanX Team">❤️</span>
+          ) : (
+            <span>Made with <span aria-label="love">❤️</span> by AdhyayanX Team</span>
+          )}
         </div>
       )}
     </>
@@ -296,6 +436,94 @@ export default function DashboardLayout({ children }) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [toasts, setToasts] = useState([]);
   const [darkMode, setDarkMode] = useState(false);
+  const [activeClinic, setActiveClinic] = useState(null);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [platformMode, setPlatformMode] = useState(false);
+  const [userRole, setUserRole] = useState('admin');
+  const [userRoles, setUserRoles] = useState(['admin']);
+  const [rbac, setRbac] = useState(null);
+  const [clinicLoaded, setClinicLoaded] = useState(false);
+  const [clinicsList, setClinicsList] = useState([]);
+
+  const refreshClinic = useCallback(async () => {
+    try {
+      const r = await fetch('/api/dashboard/clinic/me');
+      if (r.ok) {
+        const d = await r.json();
+        if (d.clinic) setActiveClinic(d.clinic);
+        if (d.rbac) setRbac(d.rbac);
+        const superAdmin = Boolean(d.tenant?.isSuperAdmin);
+        setIsSuperAdmin(superAdmin);
+        setPlatformMode(Boolean(d.tenant?.platformMode));
+        const rSingle = d.tenant?.role || 'admin';
+        setUserRole(rSingle);
+        setUserRoles(Array.isArray(d.tenant?.roles) && d.tenant.roles.length ? d.tenant.roles : [rSingle]);
+        if (superAdmin) {
+          fetch('/api/dashboard/clinics')
+            .then(cr => (cr.ok ? cr.json() : null))
+            .then(cd => {
+              if (cd?.clinics) setClinicsList(cd.clinics.filter(c => c.is_active));
+            })
+            .catch(() => {});
+        }
+      }
+    } catch {
+    } finally {
+      setClinicLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    const isPlatformRoute = pathname === '/dashboard/onboarding' || pathname.startsWith('/dashboard/admin/');
+    if (clinicLoaded && isSuperAdmin && platformMode && !isPlatformRoute) {
+      router.replace('/dashboard/admin/overview');
+      return;
+    }
+    if (clinicLoaded && !isSuperAdmin && !userRoles.includes('admin')) {
+      const resKey = PATH_TO_RESOURCE[pathname];
+      if (resKey && !hasPermission(rbac, userRoles, resKey, isSuperAdmin)) {
+        const fallback = Object.entries(PATH_TO_RESOURCE).find(([, k]) => hasPermission(rbac, userRoles, k, isSuperAdmin))?.[0] || '/dashboard';
+        if (fallback !== pathname) router.replace(fallback);
+      }
+    }
+  }, [clinicLoaded, isSuperAdmin, platformMode, userRoles, rbac, pathname, router]);
+
+  const exitToPlatform = useCallback(async () => {
+    try {
+      const res = await fetch('/api/dashboard/clinics/switch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ exitToPlatform: true }),
+      });
+      if (res.ok) {
+        invalidateFetchCache('/api/dashboard');
+        await refreshClinic();
+        router.push('/dashboard/onboarding');
+      }
+    } catch {}
+  }, [refreshClinic, router]);
+
+  const switchClinic = useCallback(async (clinicId) => {
+    try {
+      const res = await fetch('/api/dashboard/clinics/switch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicId }),
+      });
+      if (res.ok) {
+        invalidateFetchCache('/api/dashboard');
+        await refreshClinic();
+        router.refresh();
+      }
+    } catch {}
+  }, [refreshClinic, router]);
+
+  useEffect(() => {
+    if (!clinicLoaded && pathname !== '/dashboard/login' && pathname !== '/dashboard/prescription-preview') {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      refreshClinic();
+    }
+  }, [clinicLoaded, pathname, refreshClinic]);
   // Shared selectedDate state persists across page navigations
   const [selectedDate, setSelectedDate] = useState(() => {
     const d = new Date();
@@ -326,6 +554,20 @@ export default function DashboardLayout({ children }) {
     setSidebarOpen(false);
   }, [pathname]);
 
+  // Update browser tab title to active clinic name in clinic workspace, or AdhyayanX in platform/login
+  useEffect(() => {
+    if (pathname === '/dashboard/login' || pathname === '/dashboard/prescription-preview') {
+      document.title = 'AdhyayanX';
+      return;
+    }
+    if (!clinicLoaded) return;
+    if (isSuperAdmin && platformMode) {
+      document.title = 'AdhyayanX · Super Admin';
+    } else if (activeClinic?.name) {
+      document.title = activeClinic.name;
+    }
+  }, [clinicLoaded, activeClinic?.name, isSuperAdmin, platformMode, pathname]);
+
   function showToast(message, type = 'info', opts) {
     const id = Date.now();
     setToasts(prev => [...prev, { id, message, type }]);
@@ -354,7 +596,7 @@ export default function DashboardLayout({ children }) {
     <ThemeContext.Provider value={{ darkMode, setDarkMode }}>
       <SidebarContext.Provider value={{ sidebarCollapsed, setSidebarCollapsed }}>
       <DateContext.Provider value={{ selectedDate, setSelectedDate }}>
-        <ToastContext.Provider value={{ showToast }}>
+        <ToastContext.Provider value={{ showToast, activeClinic, isSuperAdmin, platformMode, userRole, userRoles, rbac, clinicLoaded, clinicsList, refreshClinic, switchClinic, exitToPlatform }}>
         <div className="min-h-screen bg-gray-50 dark:bg-gray-950 transition-colors duration-200">
           {/* Mobile Header Bar */}
           <div className="md:hidden fixed top-0 left-0 right-0 z-20 flex items-center justify-between gap-2 px-3 h-13 bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
@@ -366,11 +608,19 @@ export default function DashboardLayout({ children }) {
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <Link href="/dashboard" className="flex items-center gap-1.5 min-w-0">
+              <Link href={isSuperAdmin && platformMode ? '/dashboard/onboarding' : '/dashboard'} className="flex items-center gap-1.5 min-w-0">
                 <div className="w-6 h-6 rounded-md flex items-center justify-center shrink-0">
-                  <Image src="/logo1.png" alt="Shri Balaji Advanced Dental Care & Implant Center" width={24} height={24} className="w-6 h-6 rounded-md object-contain" />
+                  <ClinicLogoBadge clinic={isSuperAdmin && platformMode ? null : activeClinic} size={24} />
                 </div>
-                <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">Shri Balaji</span>
+                <span className="text-xs sm:text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+                  {!clinicLoaded ? (
+                    <span className="inline-block h-3.5 w-24 rounded bg-gray-200 dark:bg-gray-700 animate-pulse align-middle" />
+                  ) : isSuperAdmin && platformMode ? (
+                    'AdhyayanX · Super Admin'
+                  ) : (
+                    activeClinic?.name || 'AdhyayanX'
+                  )}
+                </span>
               </Link>
             </div>
             <div className="flex items-center gap-1 shrink-0">
@@ -424,33 +674,63 @@ export default function DashboardLayout({ children }) {
             {/* Desktop Top Navbar */}
             <header className="hidden md:flex sticky top-0 z-20 h-14 bg-white/90 dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-800 px-4 lg:px-8 items-center justify-between gap-4">
               <div className="flex-1 max-w-xl">
-                <GlobalSearch />
+                {isSuperAdmin && platformMode ? (
+                  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200/70 dark:border-indigo-800/60 text-xs font-semibold text-indigo-700 dark:text-indigo-300">
+                    <Building2 className="w-3.5 h-3.5" />
+                    Platform Super-Admin Console
+                  </div>
+                ) : (
+                  <GlobalSearch />
+                )}
               </div>
               <div className="flex items-center gap-2">
-                <Link
-                  href="/dashboard/visit"
-                  className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                    pathname === '/dashboard/visit'
-                      ? 'bg-blue-700 text-white'
-                      : 'bg-blue-600 hover:bg-blue-700 text-white'
-                  }`}
-                >
-                  <PenSquare className="w-3.5 h-3.5" />
-                  <span>New Visit</span>
-                </Link>
-                <NotificationPanel compact placement="bottom-right" />
+                {!(isSuperAdmin && platformMode) && clinicLoaded && (
+                  <div className="hidden lg:flex items-center gap-1 mr-1">
+                    {userRoles.map(rk => {
+                      const label = rk === 'admin' ? 'Admin' : (rbac?.roles?.[rk]?.label || rk);
+                      return (
+                        <span
+                          key={rk}
+                          className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border border-gray-200/80 dark:border-gray-700 capitalize"
+                        >
+                          {label}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                {!(isSuperAdmin && platformMode) && (
+                  <>
+                    {hasPermission(rbac, userRoles, 'visit', isSuperAdmin) && (
+                      <Link
+                        href="/dashboard/visit"
+                        className={`h-8 px-3 inline-flex items-center gap-1.5 rounded-lg text-xs font-semibold transition-colors ${
+                          pathname === '/dashboard/visit'
+                            ? 'bg-blue-700 text-white'
+                            : 'bg-blue-600 hover:bg-blue-700 text-white'
+                        }`}
+                      >
+                        <PenSquare className="w-3.5 h-3.5" />
+                        <span>New Visit</span>
+                      </Link>
+                    )}
+                    <NotificationPanel compact placement="bottom-right" />
+                  </>
+                )}
                 <ThemeToggle compact />
-                <Link
-                  href="/dashboard/settings"
-                  title="Settings"
-                  className={`p-2 rounded-xl transition-colors ${
-                    pathname === '/dashboard/settings'
-                      ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
-                      : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-200'
-                  }`}
-                >
-                  <Settings className="w-4 h-4" />
-                </Link>
+                {!(isSuperAdmin && platformMode) && hasPermission(rbac, userRoles, 'settings', isSuperAdmin) && (
+                  <Link
+                    href="/dashboard/settings"
+                    title="Settings"
+                    className={`p-2 rounded-xl transition-colors ${
+                      pathname === '/dashboard/settings'
+                        ? 'bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400'
+                        : 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-200'
+                    }`}
+                  >
+                    <Settings className="w-4 h-4" />
+                  </Link>
+                )}
                 <button
                   type="button"
                   onClick={async () => {
@@ -467,9 +747,83 @@ export default function DashboardLayout({ children }) {
               </div>
             </header>
 
+            {isSuperAdmin && !platformMode && (
+              <div className="bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800/60 px-4 lg:px-8 py-2 flex items-center justify-between gap-3 text-xs">
+                <span className="font-medium text-amber-900 dark:text-amber-200">
+                  Super-Admin viewing clinic workspace: <strong>{activeClinic?.name || 'Clinic'}</strong>
+                </span>
+                <button
+                  type="button"
+                  onClick={exitToPlatform}
+                  className="px-2.5 py-1 rounded-lg bg-amber-900 dark:bg-amber-200 text-white dark:text-amber-950 font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  Exit to Platform Console
+                </button>
+              </div>
+            )}
+
             <main className="pt-20 md:pt-6 px-3 sm:px-5 lg:px-8 pb-10">
               <div className="animate-fade-in max-w-[1440px] mx-auto">
-                {children}
+                {!clinicLoaded ? (
+                  <div className="min-h-[60dvh] flex items-center justify-center">
+                    <div className="w-6 h-6 border-2 border-gray-300 dark:border-gray-700 border-t-blue-600 rounded-full animate-spin" />
+                  </div>
+                ) : !(isSuperAdmin && platformMode) && activeClinic?.billing_locked ? (
+                  <div className="min-h-[70dvh] flex items-center justify-center p-4">
+                    <div className="max-w-md w-full bg-white dark:bg-gray-900 border border-red-200 dark:border-red-900/50 rounded-3xl shadow-xl p-7 text-center space-y-4">
+                      <div className="w-14 h-14 rounded-2xl bg-red-50 dark:bg-red-950/50 text-red-600 dark:text-red-400 flex items-center justify-center mx-auto">
+                        <Lock className="w-7 h-7" />
+                      </div>
+                      <div>
+                        <p className="text-xs font-semibold uppercase tracking-widest text-red-600 dark:text-red-400">
+                          Workspace Paused · Payment Due
+                        </p>
+                        <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mt-1">
+                          {activeClinic.name}
+                        </h2>
+                      </div>
+                      {Number(activeClinic.amount_due || 0) > 0 && (
+                        <div className="py-3 px-4 rounded-2xl bg-red-50/70 dark:bg-red-950/30 border border-red-100 dark:border-red-900/40">
+                          <p className="text-xs text-gray-500 dark:text-gray-400">Amount Due</p>
+                          <p className="text-2xl font-extrabold text-red-600 dark:text-red-400">
+                            ₹{Number(activeClinic.amount_due).toLocaleString('en-IN')}
+                          </p>
+                        </div>
+                      )}
+                      <p className="text-sm text-gray-600 dark:text-gray-300 leading-relaxed">
+                        {activeClinic.payment_notice || 'Your clinic subscription payment is overdue. Please clear the pending balance to restore access.'}
+                      </p>
+                      {activeClinic.upi_id && (
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          UPI: <code className="px-2 py-0.5 rounded bg-gray-100 dark:bg-gray-800">{activeClinic.upi_id}</code>
+                        </p>
+                      )}
+                      <div className="pt-2 flex items-center justify-center gap-2">
+                        {isSuperAdmin && (
+                          <button
+                            type="button"
+                            onClick={exitToPlatform}
+                            className="px-4 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold cursor-pointer"
+                          >
+                            Exit to Platform Console
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await fetch('/api/dashboard/logout', { method: 'POST' });
+                            router.push('/dashboard/login');
+                          }}
+                          className="px-4 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer"
+                        >
+                          Logout
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  children
+                )}
               </div>
             </main>
           </div>

@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useContext } from 'react';
 import Link from 'next/link';
+import { ToastContext } from '@/app/dashboard/layout';
 import { AlertTriangle, ChevronDown, ChevronRight, CalendarClock, Activity, DollarSign, CheckCircle2, User, Check, RotateCcw, MessageCircle, ExternalLink } from 'lucide-react';
 
 const TABS = [
@@ -18,6 +19,8 @@ function formatDays(days) {
 }
 
 export default function AttentionPanel({ data }) {
+  const { activeClinic } = useContext(ToastContext) || {};
+  const clinicLabel = activeClinic?.name || 'our dental clinic';
   const [collapsed, setCollapsed] = useState(true);
   const [activeTab, setActiveTab] = useState('overdue_followups');
   const [treatmentItems, setTreatmentItems] = useState([]);
@@ -185,9 +188,9 @@ export default function AttentionPanel({ data }) {
     setActionLoading(prev => new Set(prev).add(key));
     try {
       const messages = {
-        overdue_followups: `Hi ${item.patient_name}, this is a friendly reminder about your follow-up appointment at Shri Balaji Dental Clinic. Please call us to reschedule.`,
-        incomplete_treatments: `Hi ${item.patient_name}, this is a reminder to continue your dental treatment at Shri Balaji Dental Clinic. Please schedule your next appointment.`,
-        pending_payments: `Hi ${item.patient_name}, this is a gentle reminder about your outstanding balance of ₹${Number(item.outstanding).toLocaleString('en-IN')} at Shri Balaji Dental Clinic. Please clear it at your earliest convenience.`,
+        overdue_followups: `Hi ${item.patient_name}, this is a friendly reminder about your follow-up appointment at ${clinicLabel}. Please call us to reschedule.`,
+        incomplete_treatments: `Hi ${item.patient_name}, this is a reminder to continue your dental treatment at ${clinicLabel}. Please schedule your next appointment.`,
+        pending_payments: `Hi ${item.patient_name}, this is a gentle reminder about your outstanding balance of ₹${Number(item.outstanding).toLocaleString('en-IN')} at ${clinicLabel}. Please clear it at your earliest convenience.`,
       };
       const res = await fetch('/api/dashboard/send-whatsapp', {
         method: 'POST',

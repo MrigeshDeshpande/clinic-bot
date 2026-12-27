@@ -30,8 +30,8 @@ export const viewport = {
 };
 
 export const metadata = {
-  title: "Shri Balaji Advanced Dental Care & Implant Center",
-  description: "Dental clinic management & patient records",
+  title: "AdhyayanX",
+  description: "Multi-clinic dental management & patient records",
   manifest: "/manifest.json",
   icons: {
     icon: [
@@ -46,7 +46,7 @@ export const metadata = {
     "theme-color": "#111827",
     "apple-mobile-web-app-capable": "yes",
     "apple-mobile-web-app-status-bar-style": "black-translucent",
-    "apple-mobile-web-app-title": "Shri Balaji",
+    "apple-mobile-web-app-title": "AdhyayanX",
     "mobile-web-app-capable": "yes",
   },
 };

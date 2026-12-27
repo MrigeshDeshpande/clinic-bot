@@ -2,9 +2,8 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import Image from 'next/image';
-import { Eye, EyeOff, Lock, ArrowRight, Sun, Moon, ShieldCheck, Clock, Sparkles } from 'lucide-react';
-import { CLINIC } from '@/config/clinic';
+import { Eye, EyeOff, Lock, Mail, ArrowRight, Sun, Moon, ShieldCheck, Building2, Sparkles } from 'lucide-react';
+import { invalidateFetchCache } from '@/lib/clientFetchCache';
 
 function getGreeting() {
   const hour = new Date().getHours();
@@ -14,6 +13,7 @@ function getGreeting() {
 }
 
 export default function LoginPage() {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
@@ -55,11 +55,13 @@ export default function LoginPage() {
       const res = await fetch('/api/dashboard/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password }),
+        body: JSON.stringify({ email: email.trim() || undefined, password }),
       });
 
       if (res.ok) {
-        router.push('/dashboard');
+        const body = await res.json().catch(() => ({}));
+        invalidateFetchCache('/api/dashboard');
+        router.push(body.redirectTo || '/dashboard');
       } else {
         const body = await res.json().catch(() => ({}));
         setError(body.error || 'Invalid password');
@@ -92,47 +94,55 @@ export default function LoginPage() {
       {/* Main Card */}
       <div className="relative z-10 w-full max-w-md">
         <div className="bg-white/90 dark:bg-gray-900/90 backdrop-blur-xl border border-gray-200/80 dark:border-gray-800 rounded-3xl shadow-xl shadow-slate-200/60 dark:shadow-black/40 p-6 sm:p-8 transition-colors duration-200">
-          {/* Clinic Logo & Name */}
+          {/* Portal Logo & Name */}
           <div className="flex flex-col items-center text-center">
             <div className="relative mb-4">
-              <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-blue-50 to-teal-50 dark:from-gray-800 dark:to-gray-800/80 border border-blue-100 dark:border-gray-700 p-2.5 shadow-sm flex items-center justify-center">
-                <Image
-                  src="/logo1.png"
-                  alt={CLINIC.name}
-                  width={64}
-                  height={64}
-                  className="w-full h-full object-contain rounded-xl"
-                  priority
-                />
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-blue-600 to-teal-500 text-white shadow-md shadow-blue-500/20 flex items-center justify-center">
+                <Building2 className="w-8 h-8" />
               </div>
               <span className="absolute -bottom-1.5 -right-1.5 w-6 h-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-gray-900">
                 <Sparkles className="w-3 h-3" />
               </span>
             </div>
 
-            <p className="text-[11px] font-semibold uppercase tracking-widest text-blue-600 dark:text-blue-400 mb-1">
-              Clinic Portal
-            </p>
             <h1 className="text-lg sm:text-xl font-bold text-gray-900 dark:text-gray-100 leading-snug">
-              {CLINIC.name}
+              AdhyayanX
             </h1>
           </div>
 
-          {/* Doctor Welcome Banner */}
+          {/* Welcome Banner */}
           <div className="mt-5 mb-6 rounded-2xl bg-gradient-to-r from-blue-50/90 via-indigo-50/60 to-teal-50/80 dark:from-blue-950/40 dark:via-slate-800/60 dark:to-teal-950/30 border border-blue-100/80 dark:border-blue-900/40 px-4 py-3.5 text-center">
             <p className="text-xs font-medium text-gray-500 dark:text-gray-400">
-              {greeting},
+              {greeting}
             </p>
             <p className="text-base font-semibold text-gray-900 dark:text-white mt-0.5">
-              {CLINIC.doctor.name}
+              Sign in to your clinic
             </p>
             <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-              Enter your password to open your clinical workspace
+              Use your clinic email &amp; password, or master password for super-admin
             </p>
           </div>
 
           {/* Login Form */}
           <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label htmlFor="clinic-email" className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5 ml-1">
+                Clinic Email <span className="text-gray-400 font-normal">(optional for master login)</span>
+              </label>
+              <div className="relative">
+                <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 dark:text-gray-500 pointer-events-none" />
+                <input
+                  id="clinic-email"
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="doctor@clinic.com"
+                  autoComplete="email"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/60 dark:bg-gray-800/80 focus:bg-white dark:focus:bg-gray-800 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                />
+              </div>
+            </div>
+
             <div>
               <label htmlFor="clinic-password" className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5 ml-1">
                 Dashboard Password
@@ -192,11 +202,14 @@ export default function LoginPage() {
               Encrypted clinical access
             </span>
             <span className="inline-flex items-center gap-1.5 text-center">
-              <Clock className="w-3.5 h-3.5 text-blue-500 shrink-0" />
-              {CLINIC.hours.weekday.label}
+              <Building2 className="w-3.5 h-3.5 text-blue-500 shrink-0" />
+              Multi-tenant clinical workspace
             </span>
           </div>
         </div>
+        <p className="mt-4 text-center text-[11px] text-gray-400 dark:text-gray-500">
+          Made with <span aria-label="love">❤️</span> by AdhyayanX Team
+        </p>
       </div>
     </div>
   );

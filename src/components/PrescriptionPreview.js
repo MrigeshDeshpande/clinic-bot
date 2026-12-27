@@ -276,7 +276,7 @@ export default function PrescriptionPreview({ form, patientProfile, treatmentFee
             <div style={{ padding: '18px 28px', marginTop: 8, textAlign: 'right' }}>
               <div style={{ width: 200, display: 'inline-block', textAlign: 'center' }}>
                 <div style={{ borderTop: '1px solid #ccc', paddingTop: 6, fontSize: 10, color: '#374151' }}>
-                  DR. M. VISHNU VARDHAN, BDS, MOI
+                  Authorized Signature
                 </div>
               </div>
             </div>

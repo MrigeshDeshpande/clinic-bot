@@ -25,6 +25,7 @@ export default function NotificationPanel({ compact, placement = 'bottom-right' 
   const [seenMap, setSeenMap] = useState(() => readSeenMap());
   const [liveWaEvents, setLiveWaEvents] = useState([]);
   const ref = useRef(null);
+  const portalRef = useRef(null);
   const esRef = useRef(null);
 
   const fetchNotifications = useCallback(async (showSpinner = false) => {
@@ -98,7 +99,8 @@ export default function NotificationPanel({ compact, placement = 'bottom-right' 
 
   useEffect(() => {
     function handleClick(e) {
-      if (ref.current && !ref.current.contains(e.target)) setOpen(false);
+      if (ref.current?.contains(e.target) || portalRef.current?.contains(e.target)) return;
+      setOpen(false);
     }
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
@@ -179,7 +181,7 @@ export default function NotificationPanel({ compact, placement = 'bottom-right' 
       {open && typeof document !== 'undefined' && createPortal(
         <>
           <div className="fixed inset-0 bg-black/30 dark:bg-black/60 backdrop-blur-[1px] z-[9998] cursor-pointer" onClick={() => setOpen(false)} />
-          <div className="fixed inset-x-3 top-14 max-h-[calc(100dvh-4.5rem)] flex flex-col sm:inset-x-auto sm:right-6 sm:top-14 sm:w-96 sm:max-h-[80vh] z-[9999] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl dark:shadow-gray-900/60 overflow-hidden animate-scale-in">
+          <div ref={portalRef} className="fixed inset-x-3 top-14 max-h-[calc(100dvh-4.5rem)] flex flex-col sm:inset-x-auto sm:right-6 sm:top-14 sm:w-96 sm:max-h-[80vh] z-[9999] bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-700 shadow-2xl dark:shadow-gray-900/60 overflow-hidden animate-scale-in">
             {/* Header */}
             <div className="px-4 pt-3.5 pb-2.5 border-b border-gray-100 dark:border-gray-800 space-y-2.5">
               <div className="flex items-center justify-between">

@@ -118,7 +118,7 @@ function getAvatarColor(name) {
 export default function PatientDetailPage() {
   const { id } = useParams();
   const router = useRouter();
-  const { showToast } = useContext(ToastContext);
+  const { showToast, activeClinic } = useContext(ToastContext);
   const [patient, setPatient] = useState(null);
   const [visits, setVisits] = useState([]);
   const [patientReviews, setPatientReviews] = useState([]);
@@ -503,7 +503,7 @@ export default function PatientDetailPage() {
         body: JSON.stringify({
           to: waId,
           template: 'feedback_request',
-          params: [patient.name, CLINIC.name],
+          params: [patient.name, activeClinic?.name || CLINIC.name],
         }),
       });
       if (res.ok) {
