@@ -4,7 +4,7 @@ import { useState, useEffect, Suspense, useRef, useContext, useCallback, Fragmen
 import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { ToastContext, SidebarContext } from '../layout';
-import { Stethoscope, ClipboardCheck, ArrowLeft, Search, X, CheckCircle2, Clock, ChevronDown, ChevronRight, Pencil, Plus } from 'lucide-react';
+import { Stethoscope, ClipboardCheck, ArrowLeft, Search, X, CheckCircle2, Clock, ChevronDown, ChevronRight, Pencil, Plus, Printer, Send, Save } from 'lucide-react';
 import { CLINIC } from '@/config/clinic';
 import { TREATMENTS, TREATMENT_NAMES, getTreatmentName, getDefaultFee, normalizeTreatmentFee, suggestTreatment } from '@/lib/treatments';
 import { COMMON_MEDICINES } from '@/lib/medicines';
@@ -1800,211 +1800,260 @@ function VisitPageInner() {
 
   // ── Result (post-save) Screen ──
   if (result) {
-    return (
-      <div className="flex items-center justify-center py-10 px-4">
-        <div className="bg-white dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-800 p-6 md:p-8 max-w-lg w-full text-center transition-colors duration-200">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-lg bg-emerald-50 dark:bg-emerald-900/30 border border-emerald-200 dark:border-emerald-800 mb-4">
-            <ClipboardCheck className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
-          </div>
-          <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1.5">{isEdit ? 'Visit Updated Successfully' : 'Visit Logged Successfully'}</h2>
-          <div className="text-gray-500 dark:text-gray-400 text-sm mb-6 space-y-1">
-            <p><span className="font-medium text-gray-700 dark:text-gray-300">{result.patient_name}</span> — {result.treatment}</p>
-          </div>
+    const hasPatientForReview = Boolean(patientProfile?.id || appointmentMeta?.patient_id || result?.patient_id);
+    const ratedCount = RATING_CATEGORIES.filter(c => (patientRatings[c.key] || 0) > 0).length;
 
-          {/* Doctor's Patient Review */}
-          {(patientProfile?.id || appointmentMeta?.patient_id || result?.patient_id) && (
-            <div className="mb-6 text-left bg-gray-50 dark:bg-gray-800/50 rounded-2xl p-4 border border-gray-100 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200 mb-3 text-center">
-                Patient Review
-              </h3>
-              <div className="space-y-2.5">
-                {RATING_CATEGORIES.map(cat => (
-                  <div key={cat.key} className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium text-gray-600 dark:text-gray-400 min-w-[110px] sm:min-w-[140px]">{cat.label}</span>
-                    <div className="flex items-center gap-0.5">
-                      {[1, 2, 3, 4, 5].map(star => (
-                        <button
-                          key={star}
-                          type="button"
-                          onClick={() => setPatientRatings(prev => ({ ...prev, [cat.key]: (prev[cat.key] || 0) === star ? 0 : star }))}
-                          className={`w-5 h-5 flex items-center justify-center rounded-sm transition-all hover:scale-110 active:scale-90 ${
-                            (patientRatings[cat.key] || 0) >= star
-                              ? 'text-amber-400'
-                              : 'text-gray-300 dark:text-gray-600'
-                          }`}
-                        >
-                          <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                          </svg>
-                        </button>
-                      ))}
-                      <span className="ml-1.5 text-xs font-medium text-gray-400 dark:text-gray-500 min-w-[20px]">
-                        {patientRatings[cat.key] || 0}/5
-                      </span>
-                    </div>
-                  </div>
-                ))}
+    return (
+      <div className="max-w-3xl mx-auto py-4 sm:py-6 space-y-5">
+        {/* Summary & Quick Actions Card */}
+        <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center justify-center shrink-0">
+                <ClipboardCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
               </div>
-              <div className="mt-3">
-                <textarea
-                  value={reviewNotes}
-                  onChange={e => setReviewNotes(e.target.value)}
-                  placeholder="Doctor's notes about this patient visit..."
-                  rows={3}
-                  className="w-full rounded-xl border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50 resize-none"
-                />
-              </div>
-              <div className="mt-3 pt-3 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between">
-                <p className="text-xs text-gray-400 dark:text-gray-500">Rate the patient and add notes</p>
-                <button
-                  onClick={saveRatings}
-                  disabled={savingRatings}
-                  className="px-3 py-1.5 text-xs font-medium bg-blue-500 hover:bg-blue-600 disabled:bg-blue-300 text-white rounded-lg transition-all active:scale-95"
-                >
-                  {savingRatings ? 'Saving...' : 'Save Review'}
-                </button>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 tracking-tight">
+                    {isEdit ? 'Visit Updated Successfully' : 'Visit Logged Successfully'}
+                  </h2>
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">
+                    Completed
+                  </span>
+                </div>
+                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mt-0.5 truncate">
+                  <span className="font-semibold text-gray-800 dark:text-gray-200">{result.patient_name || 'Walk-in Patient'}</span>
+                  <span className="mx-1.5 text-gray-300 dark:text-gray-600">·</span>
+                  <span>{result.treatment || 'Walk-in'}</span>
+                  {Number(result.fees) > 0 && (
+                    <>
+                      <span className="mx-1.5 text-gray-300 dark:text-gray-600">·</span>
+                      <span className="font-semibold text-gray-800 dark:text-gray-200">₹{Number(result.fees).toLocaleString('en-IN')}</span>
+                    </>
+                  )}
+                </p>
               </div>
             </div>
-          )}
 
-          <div className="flex gap-3 justify-center flex-wrap">
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {isEdit ? (
-                <button onClick={() => router.push(`/dashboard/patients/${searchParams.get('patientId') || ''}`)} className="px-6 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-95">
+                <button
+                  type="button"
+                  onClick={() => router.push(`/dashboard/patients/${searchParams.get('patientId') || ''}`)}
+                  className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
                   Back to Patient
                 </button>
               ) : appointmentId ? (
-              <button onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')} className="px-6 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-95">
-                Back to {returnTo === 'queue' ? 'Queue' : 'Appointments'}
-              </button>
-            ) : (
-              <>
-                <button onClick={() => router.push('/dashboard')} className="px-6 py-2.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">
-                  Back to Dashboard
+                <button
+                  type="button"
+                  onClick={() => router.push(returnTo === 'queue' ? '/dashboard/queue' : '/dashboard/appointments')}
+                  className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  Back to {returnTo === 'queue' ? 'Queue' : 'Appointments'}
                 </button>
-                <button onClick={resetForm} className="px-6 py-2.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-sm font-medium rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-all active:scale-95">
-                  New Walk-in Visit
-                </button>
-              </>
-            )}
-            <button onClick={async () => {
-              try {
-                const id = result.appointment_id;
-                if (!id) { showToast('No appointment ID — cannot generate prescription', 'error'); return; }
-                const res = await apiFetch(`/api/dashboard/visits/${id}/prescription`, { method: 'POST' });
-                const data = await res.json();
-                if (res.ok && data.url) {
-                  showToast('PDF generated successfully', 'success');
-                  window.open(data.url, '_blank');
-                } else {
-                  showToast(data.error || 'Failed to generate prescription', 'error');
-                }
-              } catch {
-                showToast('Network error', 'error');
-              }
-            }} className="px-6 py-2.5 bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-sm font-medium rounded-xl border border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-all">
-              Print
-            </button>
-            <button onClick={async () => {
-              if (compiling) return;
-              setCompiling(true);
-              try {
-                const id = result.appointment_id;
-                if (!id) { showToast('No appointment ID', 'error'); setCompiling(false); return; }
-                showToast('⏳ Compiling document with images...', 'info', { duration: 8000 });
-                const res = await apiFetch(`/api/dashboard/visits/${id}/compile`, { method: 'POST' });
-                const data = await res.json();
-                if (res.ok && data.url) {
-                  showToast('✅ PDF compiled — opening in new tab', 'success', { duration: 4000 });
-                  window.open(data.url, '_blank');
-                  // Also send via WhatsApp if phone number exists
-                  showToast('📤 Sending to patient via WhatsApp...', 'info', { duration: 6000 });
-                  const sendRes = await apiFetch(`/api/dashboard/visits/${id}/compile/send`, { method: 'POST' });
-                  const sendData = await sendRes.json();
-                  if (sendRes.ok && sendData.success) {
-                    showToast('✅ Document sent to patient on WhatsApp', 'success');
-                  } else if (sendData.url) {
-                    showToast('⚠️ PDF ready but WhatsApp send failed. You can share the link manually.', 'info');
-                  } else {
-                    showToast('⚠️ Document compiled but could not send via WhatsApp.', 'info');
-                  }
-                } else {
-                  showToast(data.error || 'Failed to compile document', 'error');
-                }
-              } catch (err) {
-                showToast('Network error: ' + (err.message || 'Could not compile'), 'error');
-              } finally {
-                setCompiling(false);
-              }
-            }}
-              disabled={compiling}
-              className={`px-6 py-2.5 text-sm font-medium rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer ${
-                compiling
-                  ? 'bg-gray-400 text-white cursor-not-allowed shadow-none'
-                  : 'bg-gradient-to-r from-emerald-500 to-emerald-600 text-white shadow-emerald-200 dark:shadow-emerald-900/50 hover:from-emerald-600 hover:to-emerald-700'
-              }`}>
-              {compiling ? (
-                <span className="flex items-center gap-2">
-                  <svg className="animate-spin h-4 w-4" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  Compiling...
-                </span>
               ) : (
-                'Compile & Send'
+                <>
+                  <button
+                    type="button"
+                    onClick={() => router.push('/dashboard')}
+                    className="h-9 px-3.5 inline-flex items-center gap-1.5 border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 text-xs font-medium rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+                  >
+                    Dashboard
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="h-9 px-3.5 inline-flex items-center gap-1.5 bg-gray-900 dark:bg-white text-white dark:text-gray-900 text-xs font-semibold rounded-xl hover:bg-gray-800 dark:hover:bg-gray-100 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    New Walk-in Visit
+                  </button>
+                </>
               )}
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const id = result.appointment_id;
+                  if (!id) { showToast('No appointment ID — cannot generate prescription', 'error'); return; }
+                  const res = await apiFetch(`/api/dashboard/visits/${id}/prescription`, { method: 'POST' });
+                  const data = await res.json();
+                  if (res.ok && data.url) {
+                    showToast('PDF generated successfully', 'success');
+                    window.open(data.url, '_blank');
+                  } else {
+                    showToast(data.error || 'Failed to generate prescription', 'error');
+                  }
+                } catch {
+                  showToast('Network error', 'error');
+                }
+              }}
+              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 text-xs font-medium hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors cursor-pointer"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Print Prescription
             </button>
-            <button onClick={async () => {
-              setSendingReviewLink(true);
-              try {
-                const phone = result?.patient_name ? (appointmentMeta?.patient_phone || form.patientPhone) : '';
-                const waId = appointmentMeta?.patient_phone?.startsWith('+') ? appointmentMeta.patient_phone.slice(1) : appointmentMeta?.patient_phone || '';
-                const sendReview = async (id) => {
-                  const res = await fetch('/api/dashboard/send-whatsapp', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      to: id,
-                      template: 'feedback_request',
-                      params: [result?.patient_name || 'Patient', activeClinic?.name || CLINIC.name],
-                    }),
-                  });
-                  if (res.ok) showToast('Google review link sent on WhatsApp', 'success');
-                  else {
-                    const err = await res.json();
-                    showToast(err.error || 'Failed to send', 'error');
+
+            <button
+              type="button"
+              onClick={async () => {
+                if (compiling) return;
+                setCompiling(true);
+                try {
+                  const id = result.appointment_id;
+                  if (!id) { showToast('No appointment ID', 'error'); setCompiling(false); return; }
+                  showToast('Compiling document with images...', 'info', { duration: 8000 });
+                  const res = await apiFetch(`/api/dashboard/visits/${id}/compile`, { method: 'POST' });
+                  const data = await res.json();
+                  if (res.ok && data.url) {
+                    showToast('PDF compiled — opening in new tab', 'success', { duration: 4000 });
+                    window.open(data.url, '_blank');
+                    showToast('Sending to patient via WhatsApp...', 'info', { duration: 6000 });
+                    const sendRes = await apiFetch(`/api/dashboard/visits/${id}/compile/send`, { method: 'POST' });
+                    const sendData = await sendRes.json();
+                    if (sendRes.ok && sendData.success) {
+                      showToast('Document sent to patient on WhatsApp', 'success');
+                    } else if (sendData.url) {
+                      showToast('PDF ready but WhatsApp send failed. Share the link manually.', 'info');
+                    } else {
+                      showToast('Document compiled but could not send via WhatsApp.', 'info');
+                    }
+                  } else {
+                    showToast(data.error || 'Failed to compile document', 'error');
                   }
-                };
-                if (!waId && form.patientPhone) {
-                  const p = withPhonePrefix(form.patientPhone);
-                  const cleanWaId = p.startsWith('+') ? p.slice(1) : p;
-                  if (cleanWaId) {
-                    await sendReview(cleanWaId);
-                    setSendingReviewLink(false);
-                    return;
+                } catch (err) {
+                  showToast('Network error: ' + (err.message || 'Could not compile'), 'error');
+                } finally {
+                  setCompiling(false);
+                }
+              }}
+              disabled={compiling}
+              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-400 text-white text-xs font-semibold transition-colors disabled:cursor-not-allowed cursor-pointer"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {compiling ? 'Compiling...' : 'Compile & Send'}
+            </button>
+
+            <button
+              type="button"
+              onClick={async () => {
+                setSendingReviewLink(true);
+                try {
+                  const waId = appointmentMeta?.patient_phone?.startsWith('+') ? appointmentMeta.patient_phone.slice(1) : appointmentMeta?.patient_phone || '';
+                  const sendReview = async (id) => {
+                    const res = await fetch('/api/dashboard/send-whatsapp', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({
+                        to: id,
+                        template: 'feedback_request',
+                        params: [result?.patient_name || 'Patient', activeClinic?.name || CLINIC.name],
+                      }),
+                    });
+                    if (res.ok) showToast('Google review link sent on WhatsApp', 'success');
+                    else {
+                      const err = await res.json();
+                      showToast(err.error || 'Failed to send', 'error');
+                    }
+                  };
+                  if (!waId && form.patientPhone) {
+                    const p = withPhonePrefix(form.patientPhone);
+                    const cleanWaId = p.startsWith('+') ? p.slice(1) : p;
+                    if (cleanWaId) {
+                      await sendReview(cleanWaId);
+                      setSendingReviewLink(false);
+                      return;
+                    }
                   }
-                }
-                if (waId) {
-                  await sendReview(waId);
-                } else {
-                  showToast('No phone number available', 'error');
-                }
-              } catch { showToast('Network error', 'error'); }
-              setSendingReviewLink(false);
-            }}
+                  if (waId) {
+                    await sendReview(waId);
+                  } else {
+                    showToast('No phone number available', 'error');
+                  }
+                } catch { showToast('Network error', 'error'); }
+                setSendingReviewLink(false);
+              }}
               disabled={sendingReviewLink}
-              className={`px-6 py-2.5 text-sm font-medium rounded-xl shadow-lg transition-all active:scale-95 cursor-pointer ${
-                sendingReviewLink
-                  ? 'bg-gray-400 text-white cursor-not-allowed shadow-none'
-                  : 'bg-orange-500 text-white shadow-orange-200 dark:shadow-orange-900/50 hover:bg-orange-600'
-              }`}>
-              <span className="flex items-center gap-2">
-                <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1H12v3h5.46c-.69 2.01-2.43 3.46-4.96 3.46-3.04 0-5.5-2.46-5.5-5.5s2.46-5.5 5.5-5.5c1.46 0 2.68.53 3.67 1.42l2.52-2.52C16.87 3.96 14.57 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c4.54 0 8.29-3.22 8.99-7.5l.36-2.4z" /></svg>
-                {sendingReviewLink ? 'Sending...' : 'Google Review'}
-              </span>
+              className="h-9 px-3.5 inline-flex items-center gap-1.5 rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 text-xs font-semibold hover:bg-amber-100/80 dark:hover:bg-amber-900/40 transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M21.35 11.1H12v3h5.46c-.69 2.01-2.43 3.46-4.96 3.46-3.04 0-5.5-2.46-5.5-5.5s2.46-5.5 5.5-5.5c1.46 0 2.68.53 3.67 1.42l2.52-2.52C16.87 3.96 14.57 3 12 3 7.03 3 3 7.03 3 12s4.03 9 9 9c4.54 0 8.29-3.22 8.99-7.5l.36-2.4z" /></svg>
+              {sendingReviewLink ? 'Sending...' : 'Send Google Review'}
             </button>
           </div>
         </div>
+
+        {/* Doctor's Patient Review Card */}
+        {hasPatientForReview && (
+          <div className="bg-white dark:bg-gray-900 rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-800/40 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Patient Review</h3>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Internal feedback &amp; notes ({ratedCount}/{RATING_CATEGORIES.length} rated)</p>
+              </div>
+              <button
+                type="button"
+                onClick={saveRatings}
+                disabled={savingRatings}
+                className="h-8 px-3.5 inline-flex items-center gap-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white text-xs font-semibold transition-colors cursor-pointer"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {savingRatings ? 'Saving...' : 'Save Review'}
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2.5">
+                {RATING_CATEGORIES.map(cat => {
+                  const val = patientRatings[cat.key] || 0;
+                  return (
+                    <div key={cat.key} className="flex items-center justify-between gap-2 py-1 border-b border-gray-100 dark:border-gray-800/70 last:border-0 sm:[&:nth-last-child(-n+2)]:border-0">
+                      <span className="text-xs font-medium text-gray-700 dark:text-gray-300 truncate">{cat.label}</span>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        {[1, 2, 3, 4, 5].map(star => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setPatientRatings(prev => ({ ...prev, [cat.key]: (prev[cat.key] || 0) === star ? 0 : star }))}
+                            className={`w-5 h-5 flex items-center justify-center rounded transition-transform hover:scale-110 active:scale-95 cursor-pointer ${
+                              val >= star ? 'text-amber-400' : 'text-gray-300 dark:text-gray-600'
+                            }`}
+                          >
+                            <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                            </svg>
+                          </button>
+                        ))}
+                        <span className="ml-1.5 text-[11px] font-semibold text-gray-500 dark:text-gray-400 w-6 text-right">
+                          {val}/5
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1.5">
+                  Doctor&apos;s Visit Notes <span className="text-gray-400 dark:text-gray-500 font-normal">(optional)</span>
+                </label>
+                <textarea
+                  value={reviewNotes}
+                  onChange={e => setReviewNotes(e.target.value)}
+                  placeholder="Add internal notes about this patient visit..."
+                  rows={2}
+                  className="w-full rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50/50 dark:bg-gray-800/60 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none"
+                />
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
